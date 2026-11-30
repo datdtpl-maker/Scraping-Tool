@@ -3,21 +3,27 @@
 <head>
   <meta charset="UTF-8">
   <style>
-    body { width: 310px; font-family: system-ui, -apple-system, sans-serif; padding: 14px; margin: 0; background: #0f172a; color: #f8fafc; }
+    body { width: 320px; font-family: system-ui, -apple-system, sans-serif; padding: 14px; margin: 0; background: #0f172a; color: #f8fafc; }
     h3 { margin: 0 0 8px 0; font-size: 14px; color: #10b981; }
     label { font-size: 11px; color: #94a3b8; display: block; margin-bottom: 4px; }
-    input { width: 100%; box-sizing: border-box; padding: 7px 9px; border-radius: 6px; border: 1px solid #334155; background: #1e293b; color: #fff; font-size: 12px; margin-bottom: 10px; }
+    input, select { width: 100%; box-sizing: border-box; padding: 7px 9px; border-radius: 6px; border: 1px solid #334155; background: #1e293b; color: #fff; font-size: 12px; margin-bottom: 10px; }
     button { width: 100%; padding: 10px; border: none; border-radius: 8px; background: linear-gradient(135deg, #10b981, #059669); color: #fff; font-weight: 800; font-size: 13px; cursor: pointer; }
     button:disabled { opacity: 0.6; cursor: wait; }
     #status { margin-top: 10px; font-size: 12px; line-height: 1.45; white-space: pre-wrap; color: #e2e8f0; }
   </style>
 </head>
 <body>
-  <h3>🛡️ Soi Review — 1-Click Hút Review Thật</h3>
+  <h3>🛡️ Soi Review — Hút Đa Trang (1★–5★)</h3>
   <label>Địa chỉ Server Scraping Tool Keyword:</label>
   <input id="serverUrl" type="text" value="http://192.168.1.67:8080">
-  <button id="btnScan">🚀 HÚT REVIEW & CHẤM ĐIỂM NGAY</button>
-  <div id="status">Mở trang sản phẩm Shopee hoặc TikTok Shop, cuộn xuống phần Đánh giá rồi bấm nút trên.</div>
+  <label>Số trang tự lật cho mỗi mức sao (1★, 2★, 3★, 5★):</label>
+  <select id="maxPages">
+    <option value="3">3 trang / mức sao (Nhanh ~8 giây)</option>
+    <option value="6" selected>6 trang / mức sao (Chuẩn ~15 giây • ~50–100 review)</option>
+    <option value="12">12 trang / mức sao (Sâu ~28 giây • ~120+ review)</option>
+  </select>
+  <button id="btnScan">🚀 HÚT ĐA TRANG & CHẤM ĐIỂM NGAY</button>
+  <div id="status">Mở trang sản phẩm Shopee hoặc TikTok Shop, cuộn xuống phần Đánh giá rồi bấm nút trên. Extension sẽ tự bấm lọc 1★, 2★, 3★, 5★ và tự lật nhiều trang!</div>
   <script src="popup.js"></script>
 </body>
 </html>
