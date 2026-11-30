@@ -11,7 +11,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const serverUrl = (serverInput.value || "http://192.168.1.67:8080").replace(/\/+$/, "");
     chrome.storage.local.set({ serverUrl });
     btn.disabled = true;
-    statusEl.textContent = "⏳ Đang đọc 100% review thật trên trang hiện tại...";
+    statusEl.textContent = "⏳ Đang hút 100% review thật từ trang hiện tại...";
 
     try {
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -19,59 +19,137 @@ document.addEventListener("DOMContentLoaded", () => {
 
       const [{ result: scraped }] = await chrome.scripting.executeScript({
         target: { tabId: tab.id },
-        func: () => {
+        func: async () => {
           const url = location.href;
           const title = (document.querySelector("h1")?.innerText || document.title.split("|")[0] || "").trim();
-          const isMall = /mall/i.test(document.body.innerText.slice(0, 1500));
-
-          // Gom các khối review thật trên Shopee & TikTok Shop
-          const selectors = [
-            ".shopee-product-rating__main",
-            "[data-testid='product-review-item']",
-            "[class*='review-item']",
-            "[class*='ReviewItem']",
-            "[data-e2e*='review']"
-          ];
-          let nodes = [];
-          for (const sel of selectors) {
-            const found = Array.from(document.querySelectorAll(sel));
-            if (found.length > 0) {
-              nodes = found;
-              break;
-            }
-          }
+          const isMall = /shopee mall|chính hãng|mall/i.test((document.body.innerText || "").slice(0, 2000));
 
           const reviews = [];
           const seen = new Set();
-          for (const node of nodes) {
-            // Đếm số sao đặc (solid) của review đó
-            let stars = node.querySelectorAll("svg.icon-rating-solid, svg[class*='star-fill'], [class*='star-active']").length;
-            if (!stars || stars > 5) stars = 5;
 
-            // Tách ngày nếu có
-            const rawText = (node.innerText || "").replace(/\s+/g, " ").trim();
-            const dateMatch = rawText.match(/(\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{2,4})/);
-            const dateStr = dateMatch ? dateMatch[1] : "";
+          const pushReview = (rating, text, dateStr = "") => {
+            const clean = String(text || "").replace(/\s+/g, " ").trim();
+            if (clean.length < 3) return;
+            const key = `${rating}|${clean.toLowerCase()}`;
+            if (seen.has(key)) return;
+            seen.add(key);
+            reviews.push({
+              rating: Math.min(5, Math.max(1, Number(rating) || 5)),
+              text: clean.slice(0, 600),
+              date: dateStr || ""
+            });
+          };
 
-            // Lấy nội dung nhận xét sạch (ưu tiên thẻ comment con trên Shopee)
-            const commentNode =
-              node.querySelector(".shopee-product-rating__content") ||
-              node.querySelector("[class*='comment']") ||
-              node.querySelector("[class*='content']");
-            const commentText = ((commentNode ? commentNode.innerText : rawText) || "").replace(/\s+/g, " ").trim();
-
-            if (commentText.length >= 6 && !seen.has(commentText)) {
-              seen.add(commentText);
-              reviews.push({ rating: Math.min(5, Math.max(1, stars)), text: commentText.slice(0, 500), date: dateStr });
+          // ===================================================================
+          // CÁCH 1 (ƯU TIÊN): Gọi trực tiếp API Shopee ngay trong phiên đăng nhập Chrome
+          // Lấy cả 1-3 sao (soi lỗi thật) lẫn 5 sao (soi seeding) — không phụ thuộc CSS class!
+          // ===================================================================
+          if (location.hostname.includes("shopee")) {
+            const mI = url.match(/-i\.(\d+)\.(\d+)/) || url.match(/\/product\/(\d+)\/(\d+)/);
+            if (mI) {
+              const shopid = mI[1];
+              const itemid = mI[2];
+              // Lấy trộn: tất cả (type=0) + 1 sao (type=1) + 2 sao (type=2) + 3 sao (type=3)
+              const types = [0, 1, 2, 3];
+              for (const t of types) {
+                try {
+                  const apiUrl = `https://shopee.vn/api/v2/item/get_ratings?filter=0&flag=1&itemid=${itemid}&limit=30&offset=0&shopid=${shopid}&type=${t}`;
+                  const resp = await fetch(apiUrl, { credentials: "include" });
+                  if (!resp.ok) continue;
+                  const json = await resp.json();
+                  const list = (json && json.data && json.data.ratings) || [];
+                  for (const r of list) {
+                    const cmt = (r.comment || "").trim();
+                    if (!cmt) continue;
+                    const dt = r.ctime ? new Date(r.ctime * 1000).toISOString().slice(0, 10) : "";
+                    pushReview(r.rating_star || 5, cmt, dt);
+                  }
+                } catch (_) {}
+              }
             }
           }
 
-          return { product_name: title.slice(0, 140), product_url: url, is_mall: isMall, reviews };
+          // ===================================================================
+          // CÁCH 2 (FALLBACK ĐA NỀN TẢNG — MIỄN NHIỄM ĐỔI CSS CLASS):
+          // Dò theo cấu trúc ngày giờ review (YYYY-MM-DD HH:MM) & khối đánh giá trên màn hình
+          // ===================================================================
+          if (reviews.length === 0) {
+            const dateRegex = /(\d{4}-\d{2}-\d{2})(?:\s+\d{2}:\d{2})?/;
+            const allDivs = Array.from(document.querySelectorAll("div, section, article, li"));
+            const dateAnchors = allDivs.filter((el) => {
+              if (el.children.length > 3) return false;
+              const txt = (el.innerText || "").trim();
+              return txt.length >= 10 && txt.length <= 140 && dateRegex.test(txt);
+            });
+
+            for (const anchor of dateAnchors) {
+              // Leo lên container cha chứa trọn 1 review (tránh leo lên cả trang)
+              let card = anchor.parentElement;
+              for (let depth = 0; depth < 4 && card; depth++) {
+                const cardText = (card.innerText || "").trim();
+                if (cardText.length >= 30 && cardText.length <= 1600) break;
+                card = card.parentElement;
+              }
+              if (!card) continue;
+
+              const rawLines = (card.innerText || "")
+                .split("\n")
+                .map((l) => l.trim())
+                .filter(Boolean);
+
+              const dateMatch = (anchor.innerText || "").match(dateRegex);
+              const dateStr = dateMatch ? dateMatch[1] : "";
+
+              // Lọc bỏ tên user ẩn (d***1), dòng ngày giờ, "Phân loại hàng:", "Phản Hồi Của Người Bán", "Hữu ích?"
+              const commentLines = [];
+              let stopAtSellerReply = false;
+              for (const line of rawLines) {
+                if (/phản hồi của người bán|seller.?s response/i.test(line)) {
+                  stopAtSellerReply = true;
+                  break;
+                }
+                if (
+                  dateRegex.test(line) ||
+                  /^phân loại hàng/i.test(line) ||
+                  /^hữu ích\??$/i.test(line) ||
+                  /^báo cáo$/i.test(line) ||
+                  /^\d+$/.test(line) ||
+                  line.length <= 3 ||
+                  /^[a-z0-9_.*]{2,15}$/i.test(line) && line.includes("*")
+                ) {
+                  continue;
+                }
+                commentLines.push(line);
+              }
+              if (stopAtSellerReply && commentLines.length === 0) continue;
+
+              const commentText = commentLines.join(" ").trim();
+              if (commentText.length < 4) continue;
+
+              // Ước lượng số sao từ SVG/icon màu cam/vàng hoặc mặc định 5
+              const svgs = Array.from(card.querySelectorAll("svg"));
+              let stars = 0;
+              for (const s of svgs) {
+                const cls = String(s.getAttribute("class") || "");
+                if (/rating-solid|star-fill|active/i.test(cls)) stars++;
+              }
+              if (stars < 1 || stars > 5) stars = 5;
+
+              pushReview(stars, commentText, dateStr);
+            }
+          }
+
+          return {
+            product_name: title.slice(0, 140) || "Sản phẩm sàn TMĐT",
+            product_url: url,
+            is_mall: isMall,
+            reviews
+          };
         }
       });
 
       if (!scraped || !scraped.reviews || scraped.reviews.length === 0) {
-        statusEl.textContent = "⚠️ Chưa thấy review nào trên màn hình.\nHãy cuộn xuống phần Đánh giá của sản phẩm Shopee/TikTok rồi bấm lại!";
+        statusEl.textContent = "⚠️ Sản phẩm này chưa có bình luận chữ nào (chỉ có sao trống hoặc đang bị ẩn).\nHãy thử cuộn xuống phần Đánh giá có bình luận rồi bấm lại!";
         btn.disabled = false;
         return;
       }
