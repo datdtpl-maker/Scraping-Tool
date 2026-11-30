@@ -2327,9 +2327,14 @@ APP_HTML = r"""<!DOCTYPE html>
                         <span style="font-weight: 800; font-size: 14px; color: var(--primary);">SOI REVIEW SHOPEE & TIKTOK SHOP — ĐIỂM TIN CẬY (0–100)</span>
                         <span class="prompt-badge" style="background: rgba(16, 185, 129, 0.15); color: var(--primary); border: 1px solid rgba(16, 185, 129, 0.3);">Nội bộ 0đ • SQLite + MCP</span>
                     </div>
-                    <button class="btn btn-secondary" onclick="loadSampleReviews()" style="font-size: 11.5px; padding: 5px 12px; width: auto; font-weight: 700;">
-                        📋 Nạp Dữ Liệu Mẫu Thử Ngay
-                    </button>
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                        <a href="/api/download-chrome-extension" download="SoiReview_Chrome_Extension.zip" class="btn btn-primary" style="text-decoration: none; font-size: 11.5px; padding: 5px 12px; width: auto; font-weight: 800; background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);">
+                            🧩 Tải Extension Chrome (.zip)
+                        </a>
+                        <button class="btn btn-secondary" onclick="loadSampleReviews()" style="font-size: 11.5px; padding: 5px 12px; width: auto; font-weight: 700;">
+                            📋 Nạp Dữ Liệu Mẫu Thử Ngay
+                        </button>
+                    </div>
                 </div>
 
                 <!-- Ô NHẬP CHÍNH: CHỈ CẦN DÁN LINK SHOPEE / TIKTOK SHOP -->

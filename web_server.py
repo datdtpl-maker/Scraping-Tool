@@ -1,7 +1,9 @@
 import os
+import io
 import sys
 import json
 import socket
+import zipfile
 import argparse
 from pathlib import Path
 
@@ -249,6 +251,26 @@ async def download_mcp_installer(request: Request):
         content=bat_content,
         media_type="application/octet-stream",
         headers={"Content-Disposition": "attachment; filename=Ket_Noi_Antigravity.bat"},
+    )
+
+@app.get("/api/download-chrome-extension")
+async def download_chrome_extension():
+    """Đóng gói thư mục chrome_extension thành file .zip để máy khác trong LAN tải về cài 1-Click."""
+    from fastapi.responses import StreamingResponse
+    ext_dir = BASE_DIR / "chrome_extension"
+    if not ext_dir.exists():
+        raise HTTPException(status_code=404, detail="Thư mục chrome_extension chưa tồn tại!")
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for file_path in ext_dir.rglob("*"):
+            if file_path.is_file():
+                zf.write(file_path, arcname=f"SoiReview_Extension/{file_path.relative_to(ext_dir)}")
+    buf.seek(0)
+    return StreamingResponse(
+        buf,
+        media_type="application/zip",
+        headers={"Content-Disposition": "attachment; filename=SoiReview_Chrome_Extension.zip"},
     )
 
 @app.options("/api/review-ingest")
