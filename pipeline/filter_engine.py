@@ -58,32 +58,43 @@ def is_term_in_keyword(term: str, kw: str) -> bool:
     pattern = r'(?:^|[\s,.\-_/])' + re.escape(term) + r'(?:$|[\s,.\-_/])'
     return bool(re.search(pattern, kw))
 
-def check_topic_relevance(keyword: str, topic_mode: str = "topic_1") -> bool:
-    """Kiểm tra từ khóa có liên quan mật thiết đến chủ đề đang chọn hay không."""
-    kw = keyword.lower().strip()
+def _build_topic_terms(topic_mode: str, topic_info: dict | None = None) -> set[str]:
+    """Xây dựng tập từ khóa liên quan ngành hàng 1 lần duy nhất (tránh mở SQLite lặp lại & tránh tách âm tiết đơn gây lọt rác)."""
     if topic_mode == "topic_2":
-        return any(is_term_in_keyword(term, kw) for term in APPLIANCE_KEYWORDS)
-    elif topic_mode == "topic_1":
-        return any(is_term_in_keyword(term, kw) for term in ALL_DERM_KEYWORDS)
-    
-    # Chủ đề tùy biến do Admin tạo
-    topic_info = get_research_topic_by_id(topic_mode)
+        return APPLIANCE_KEYWORDS
+    if topic_mode == "topic_1":
+        return ALL_DERM_KEYWORDS
+
+    if topic_info is None:
+        topic_info = get_research_topic_by_id(topic_mode)
     if not topic_info:
-        return True
-    
+        return set()
+
     filter_terms = [t.strip().lower() for t in (topic_info.get("filter_keywords") or "").split(",") if t.strip()]
     seed_terms = [t.strip().lower() for t in (topic_info.get("seed_keywords") or "").split(",") if t.strip()]
     all_terms = set(filter_terms + seed_terms)
 
-    name_words = [w.strip().lower() for w in re.split(r'[\s&,/]+', topic_info.get("name", "")) if len(w.strip()) >= 3]
-    all_terms.update(name_words)
+    # Chỉ thêm nguyên cụm tên chủ đề (không tách thành âm tiết đơn như 'quốc', 'trung', 'nội' gây lọt tin bóng đá/xổ số)
+    full_name = (topic_info.get("name") or "").strip().lower()
+    if full_name:
+        all_terms.add(full_name)
 
+    return all_terms
+
+def check_topic_relevance(keyword: str, topic_mode: str = "topic_1", cached_terms: set[str] | None = None) -> bool:
+    """Kiểm tra từ khóa có liên quan mật thiết đến chủ đề đang chọn hay không."""
+    kw = keyword.lower().strip()
+    all_terms = cached_terms if cached_terms is not None else _build_topic_terms(topic_mode)
     if not all_terms:
         return True
-
     return any(is_term_in_keyword(term, kw) for term in all_terms)
 
-def is_sweet_spot_candidate(keyword: str, topic_mode: str = "topic_1") -> tuple[bool, str]:
+def is_sweet_spot_candidate(
+    keyword: str,
+    topic_mode: str = "topic_1",
+    cached_terms: set[str] | None = None,
+    cached_topic_name: str = ""
+) -> tuple[bool, str]:
     """Kiểm tra điều kiện Sweet Spot theo chủ đề đã chọn."""
     kw = keyword.lower().strip()
     
@@ -103,23 +114,26 @@ def is_sweet_spot_candidate(keyword: str, topic_mode: str = "topic_1") -> tuple[
         return False, "Chỉ hỏi thông tin chung chung, không có ý định mua sản phẩm"
         
     # 4. Kiểm tra đúng ngành hàng đang chọn
-    # 4. Kiểm tra đúng ngành hàng đang chọn
-    if not check_topic_relevance(kw, topic_mode=topic_mode):
+    if not check_topic_relevance(kw, topic_mode=topic_mode, cached_terms=cached_terms):
         if topic_mode == "topic_2":
             return False, "Không liên quan đến Đồ Điện Tử Gia Dụng"
         elif topic_mode == "topic_1":
             return False, "Không liên quan đến Da Liễu & Dược Mỹ Phẩm"
         else:
-            topic_info = get_research_topic_by_id(topic_mode)
-            t_name = topic_info["name"] if topic_info else topic_mode
+            t_name = cached_topic_name
+            if not t_name:
+                topic_info = get_research_topic_by_id(topic_mode)
+                t_name = topic_info["name"] if topic_info else topic_mode
             return False, f"Không liên quan đến ngành hàng {t_name}"
         
     return True, "Passed"
 
 def run_pre_filtering(session_id: str = "", topic_mode: str = "topic_1") -> dict:
-    """TẦNG 2: Dùng Serper.dev tìm kiếm, thẩm định chủ đề và lọc từ khóa Sweet Spot."""
+    """TẦNG 2: Dùng Serper.dev tìm kiếm, thẩm định chủ đề và lọc từ khóa Sweet Spot (Batch SQLite siêu tốc)."""
     topic_info = get_research_topic_by_id(topic_mode)
     topic_label = topic_info["name"] if topic_info else ("Chủ đề 2: Đồ Điện Tử Gia Dụng" if topic_mode == "topic_2" else "Chủ đề 1: Da Liễu & Dược Mỹ Phẩm")
+    cached_terms = _build_topic_terms(topic_mode, topic_info=topic_info)
+
     print("=" * 60)
     print("🔎 [TẦNG 2 - SERPER & PRE-FILTERING]: BẮT ĐẦU LỌC CHỦ ĐỀ & THẨM ĐỊNH TỪ KHÓA...")
     print(f"📌 [TIÊU CHUẨN LỌC NGÀNH HÀNG]: {topic_label}")
@@ -137,12 +151,13 @@ def run_pre_filtering(session_id: str = "", topic_mode: str = "topic_1") -> dict
     total = len(rows)
     passed_count = 0
     filtered_count = 0
+    filtered_batch: list[tuple[str, str]] = []
     
     serper_key = (getattr(config, "SERPER_API_KEY", "") or os.getenv("SERPER_API_KEY", "")).strip()
     serper_active = bool(serper_key)
 
     if serper_active:
-        print(f"⚡ [SERPER.DEV TÍCH HỢP]: Sẵn sàng tìm kiếm Google SERP & bóc tách Related Searches ngành hàng.")
+        print(f"⚡ [SERPER.DEV TÍCH HỢP]: Đang lọc {total} từ khóa thô & bóc tách Google SERP ngành hàng...")
         from pipeline.serp_fetcher import fetch_serp_via_serper
     
     serp_queries_harvested = 0
@@ -150,7 +165,12 @@ def run_pre_filtering(session_id: str = "", topic_mode: str = "topic_1") -> dict
     for idx, row in enumerate(rows, start=1):
         kw = row["keyword"]
 
-        passed, reason = is_sweet_spot_candidate(kw, topic_mode=topic_mode)
+        passed, reason = is_sweet_spot_candidate(
+            kw,
+            topic_mode=topic_mode,
+            cached_terms=cached_terms,
+            cached_topic_name=topic_label,
+        )
         if passed:
             passed_count += 1
             if serper_active and serp_queries_harvested < 10 and idx <= 20:
@@ -162,7 +182,21 @@ def run_pre_filtering(session_id: str = "", topic_mode: str = "topic_1") -> dict
                     pass
         else:
             filtered_count += 1
-            mark_keyword_filtered(kw, reason)
+            filtered_batch.append((reason, kw.lower().strip()))
+
+        if idx % 300 == 0 or idx == total:
+            print(f"[*] Tiến độ lọc Tầng 2: {idx}/{total} (Đạt: {passed_count} | Loại: {filtered_count})")
+
+    # Ghi toàn bộ kết quả loại bỏ trong 1 transaction duy nhất (nhanh gấp 300 lần thay vì commit từng dòng)
+    if filtered_batch:
+        conn = get_connection()
+        cursor = conn.cursor()
+        cursor.executemany(
+            "UPDATE raw_keywords SET is_filtered = 1, filter_reason = ? WHERE keyword = ?",
+            filtered_batch,
+        )
+        conn.commit()
+        conn.close()
             
     print(f"\n[*] Tổng số từ khóa đã thẩm định ở Tầng 2: {total}")
     print(f"[✓] Từ khóa ĐẠT CHUẨN {topic_label} (Sweet Spot): {passed_count}")
