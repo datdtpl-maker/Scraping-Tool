@@ -95,9 +95,9 @@ document.addEventListener("DOMContentLoaded", () => {
                   /^phân loại hàng/i.test(line) ||
                   /^hữu ích\??$/i.test(line) ||
                   /^báo cáo$/i.test(line) ||
-                  /^\d+$/.test(line) ||
+                  /^\d+(?::\d{2})?$/.test(line) ||
                   line.length <= 3 ||
-                  (/^[a-z0-9_.*]{2,15}$/i.test(line) && line.includes("*"))
+                  (!line.includes(" ") && /^[a-z0-9_.*\-]{3,30}$/i.test(line))
                 ) {
                   continue;
                 }

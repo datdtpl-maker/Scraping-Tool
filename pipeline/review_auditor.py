@@ -187,6 +187,32 @@ def _infer_rating_from_text(body: str) -> int:
     return 5
 
 
+# Tiền tố phủ định / điều trị tiếng Việt (vd: "k kích ứng", "không dị ứng", "giảm kích ứng", "chống hàng giả")
+_NEGATION_PREFIX_RE = re.compile(
+    r"(?:^|[\s,.;:!?(\[])(?:không|ko|k|kh|chưa|chẳng|chả|ít|chống|giảm|trị|ngừa|hết|hạn chế|chưa thấy)\s+$",
+    re.IGNORECASE,
+)
+
+
+def _has_unnegated_keyword(low_text: str, kw: str) -> bool:
+    """Kiểm tra từ khóa lỗi có xuất hiện THẬT hay bị phủ định ('k kích ứng', 'không dị ứng', 'giảm kích ứng')."""
+    start = 0
+    while True:
+        idx = low_text.find(kw, start)
+        if idx == -1:
+            return False
+        prefix = low_text[max(0, idx - 18):idx]
+        if not _NEGATION_PREFIX_RE.search(prefix):
+            return True
+        start = idx + len(kw)
+
+
+def _is_username_only(text: str) -> bool:
+    """Loại bỏ dòng chỉ chứa tên tài khoản Shopee không có bình luận (vd: 'nhauyen10798', 'kox84rwzts')."""
+    t = (text or "").strip()
+    return (" " not in t) and bool(re.fullmatch(r"[a-zA-Z0-9_.*\-]{3,30}", t))
+
+
 def _normalize_for_dup(text: str) -> str:
     cleaned = re.sub(r"[^\w\s]", "", text.lower())
     return re.sub(r"\s+", " ", cleaned).strip()
@@ -201,6 +227,8 @@ def audit_reviews(
 ) -> dict[str, Any]:
     """Chạy đầy đủ thuật toán chấm Điểm Tin Cậy (0-100) và trả về kết quả + bằng chứng trích dẫn."""
     reviews = raw_reviews if isinstance(raw_reviews, list) else parse_raw_reviews(str(raw_reviews))
+    # Lọc bỏ các dòng rác chỉ chứa username không có chữ bình luận
+    reviews = [r for r in reviews if not _is_username_only(str(r.get("text") or ""))]
     total = len(reviews)
     platform = detect_platform(product_url)
     clean_name = (product_name or "").strip() or "Sản phẩm chưa đặt tên"
@@ -242,12 +270,12 @@ def audit_reviews(
         low = body.lower()
         dt = str(r.get("date") or "").strip()
 
-        has_shipping = any(k in low for k in SHIPPING_KEYWORDS)
-        has_severe = any(k in low for k in SEVERE_DEFECT_KEYWORDS)
+        has_shipping = any(_has_unnegated_keyword(low, k) for k in SHIPPING_KEYWORDS)
+        has_severe = any(_has_unnegated_keyword(low, k) for k in SEVERE_DEFECT_KEYWORDS)
 
         matched_groups = [
             grp for grp, kws in PRODUCT_DEFECT_GROUPS.items()
-            if any(k in low for k in kws)
+            if any(_has_unnegated_keyword(low, k) for k in kws)
         ]
 
         if rating <= 3:
