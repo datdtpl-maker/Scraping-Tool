@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Soi Review — Scraping Tool Keyword",
+  "version": "1.0",
+  "description": "1-Click hút 100% review thật 1-5 sao từ trang Shopee & TikTok Shop đang mở gửi thẳng về Scraping Tool Keyword (192.168.1.67:8080).",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": [
+    "https://shopee.vn/*",
+    "https://*.shopee.vn/*",
+    "https://shop.tiktok.com/*",
+    "https://*.tiktok.com/*",
+    "http://192.168.1.67:8080/*",
+    "http://localhost:8080/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Soi Review Shopee / TikTok Shop"
+  }
+}

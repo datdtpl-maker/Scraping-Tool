@@ -2335,27 +2335,14 @@ APP_HTML = r"""<!DOCTYPE html>
                 <!-- Ô NHẬP CHÍNH: CHỈ CẦN DÁN LINK SHOPEE / TIKTOK SHOP -->
                 <div style="margin-bottom: 12px;">
                     <label style="font-size: 12.5px; font-weight: 800; display: block; margin-bottom: 6px; color: var(--text-main);">
-                        🔗 DÁN LINK SẢN PHẨM SHOPEE HOẶC TIKTOK SHOP (Không cần biết tuổi shop, không bắt buộc dán review):
+                        🔗 DÁN LINK SẢN PHẨM SHOPEE HOẶC TIKTOK SHOP:
                     </label>
                     <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                        <input type="text" id="inputReviewUrl" class="form-input" style="flex: 1; min-width: 280px;" placeholder="https://shopee.vn/... hoặc https://shop.tiktok.com/... hoặc link rút gọn shp.ee / vt.tiktok.com">
+                        <input type="text" id="inputReviewUrl" class="form-input" style="flex: 1; min-width: 280px;" placeholder="https://shopee.vn/... hoặc https://shop.tiktok.com/...">
                         <button id="btnRunReviewAudit" class="btn btn-primary" onclick="runReviewAudit()" style="width: auto; padding: 10px 22px; font-weight: 800;">
                             🛡️ SOI REVIEW & CHẤM ĐIỂM NGAY
                         </button>
                     </div>
-                </div>
-
-                <!-- THANH TIỆN ÍCH: BOOKMARKLET 1-CLICK CHROME + COPY LỆNH MCP -->
-                <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center; padding: 10px 14px; border-radius: 10px; background: rgba(56, 189, 248, 0.08); border: 1px dashed rgba(56, 189, 248, 0.35); margin-bottom: 12px;">
-                    <button class="btn btn-secondary" onclick="copyChromeBookmarklet()" style="width: auto; font-weight: 800; color: var(--accent-blue); border-color: rgba(56, 189, 248, 0.45);">
-                        ⚡ Copy Script 1-Click Hút Review Trực Tiếp Trên Chrome
-                    </button>
-                    <button class="btn btn-secondary" onclick="copyReviewMcpPrompt()" style="width: auto; font-weight: 700;">
-                        🤖 Copy Lệnh Nhờ IDE Phân Tích Nỗi Đau (MCP)
-                    </button>
-                    <span style="font-size: 11.5px; color: var(--text-muted); flex: 1; min-width: 220px;">
-                        💡 Nếu Shopee/TikTok chặn server, tool tự quét review qua Google/Serper — hoặc mở trang sàn trên Chrome, mở F12 Console dán Script 1-Click để hút 100% review thật về đây!
-                    </span>
                 </div>
 
                 <!-- TÙY CHỌN NÂNG CAO (THU GỌN MẶC ĐỊNH) -->

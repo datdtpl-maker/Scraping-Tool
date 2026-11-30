@@ -602,32 +602,19 @@ def audit_from_url_or_text(
 
         if fetched_reviews:
             source_mode = "shopee_direct"
-            source_note = f"Đã cào trực tiếp {len(fetched_reviews)} đánh giá từ Shopee."
+            source_note = f"Đã cào trực tiếp {len(fetched_reviews)} đánh giá gốc từ Shopee."
             reviews_payload: str | list[dict[str, Any]] = fetched_reviews
         else:
-            # Sàn chặn server-side WAF -> tự fallback qua Serper.dev để gom review thực tế trên Google
-            serper_reviews, detected_title = _fallback_serper_review_snippets(
-                clean_name if clean_name != "Sản phẩm từ link" else "",
-                resolved_url,
-            )
-            if detected_title and (not product_name or clean_name == "Sản phẩm từ link"):
-                clean_name = detected_title
-            if serper_reviews:
-                source_mode = "serper_fallback"
-                source_note = (
-                    "Shopee/TikTok chặn cào trực tiếp từ server nên tool đã tự động quét "
-                    f"{len(serper_reviews)} trích đoạn đánh giá thực tế qua Google/Serper. "
-                    "Muốn hút 100% review 1-5★ trong trang sàn, hãy bấm Bookmarklet 1-Click ngay trên Chrome!"
-                )
-                reviews_payload = serper_reviews
-            else:
-                return {
-                    "success": False,
-                    "error": (
-                        "Shopee/TikTok đang chặn server truy cập trực tiếp link này. "
-                        "Hãy dùng nút '⚡ Bookmarklet 1-Click Hút Review Trên Chrome' ở bên dưới để hút 100% review đang mở trên trình duyệt về tool chỉ với 1 click!"
-                    ),
-                }
+            # Tuyệt đối KHÔNG lấy bài viết blog Google giả làm review khách mua!
+            return {
+                "success": False,
+                "error": (
+                    "Shopee/TikTok đang chặn server cào trực tiếp review (chống bot/yêu cầu đăng nhập). "
+                    "Để soi ĐÚNG 100% đánh giá thật của đúng link sản phẩm này (không bị lộn bài viết Google): "
+                    "hãy dùng tiện ích Chrome nội bộ tại 'D:\\Project Anti\\Scraping-Tool\\chrome_extension' (1 click ngay trên trang Shopee/TikTok) "
+                    "hoặc dán danh sách đánh giá gốc vào mục 'Tùy chọn nâng cao'."
+                ),
+            }
     else:
         if not clean_name:
             clean_name = url_info.get("guessed_name") or "Sản phẩm đối thủ"
