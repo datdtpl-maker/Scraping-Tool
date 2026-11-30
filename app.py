@@ -2318,7 +2318,7 @@ APP_HTML = r"""<!DOCTYPE html>
         </div>
 
         <!-- TAB 3: CÀI ĐẶT HỆ THỐNG -->
-        <!-- TAB 4: SOI REVIEW SHOPEE & TIKTOK SHOP (0Đ API KEY + SQLITE + MCP) -->
+        <!-- TAB 4: SOI REVIEW SHOPEE & TIKTOK SHOP (CHỈ CẦN DÁN LINK HOẶC BOOKMARKLET 1-CLICK) -->
         <div id="tab-review" class="tab-pane">
             <div class="control-card" style="margin-bottom: 16px;">
                 <div class="control-header" style="margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
@@ -2332,44 +2332,59 @@ APP_HTML = r"""<!DOCTYPE html>
                     </button>
                 </div>
 
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 12px;">
-                    <div class="form-group" style="margin: 0;">
-                        <label style="font-size: 12px; font-weight: 700;">🏷️ Tên sản phẩm đối thủ:</label>
-                        <input type="text" id="inputReviewProduct" class="form-input" placeholder="Ví dụ: Tai nghe chống ồn XYZ, Kem trị mụn Deriva MS...">
-                    </div>
-                    <div class="form-group" style="margin: 0;">
-                        <label style="font-size: 12px; font-weight: 700;">🔗 Link Shopee / TikTok Shop (tùy chọn):</label>
-                        <input type="text" id="inputReviewUrl" class="form-input" placeholder="https://shopee.vn/... hoặc https://shop.tiktok.com/...">
-                    </div>
-                    <div style="display: flex; gap: 10px; align-items: flex-end;">
-                        <div class="form-group" style="margin: 0; flex: 1;">
-                            <label style="font-size: 12px; font-weight: 700;">⏳ Tuổi shop (tháng):</label>
-                            <input type="number" id="inputShopAge" class="form-input" value="12" min="0" max="240">
-                        </div>
-                        <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; padding-bottom: 10px; cursor: pointer; white-space: nowrap;">
-                            <input type="checkbox" id="chkShopMall" style="width: 16px; height: 16px;"> 🏪 Shop Mall
-                        </label>
-                    </div>
-                </div>
-
-                <div class="form-group" style="margin-bottom: 12px;">
-                    <label style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 6px;">
-                        📝 Dán danh sách đánh giá (1 dòng/review dạng <code>1 sao | nội dung</code>, <code>5 sao | 2026-11-28 | nội dung</code>, CSV hoặc JSON):
+                <!-- Ô NHẬP CHÍNH: CHỈ CẦN DÁN LINK SHOPEE / TIKTOK SHOP -->
+                <div style="margin-bottom: 12px;">
+                    <label style="font-size: 12.5px; font-weight: 800; display: block; margin-bottom: 6px; color: var(--text-main);">
+                        🔗 DÁN LINK SẢN PHẨM SHOPEE HOẶC TIKTOK SHOP (Không cần biết tuổi shop, không bắt buộc dán review):
                     </label>
-                    <textarea id="inputReviewRaw" class="form-input" rows="7" style="font-family: inherit; resize: vertical; line-height: 1.5;" placeholder="1 sao | Pin yếu, dùng 1 tiếng đã sập nguồn&#10;2 sao | Giao hàng chậm, hộp bị móp&#10;5 sao | Hình ảnh chỉ mang tính chất nhận xu, chưa dùng nhưng cho 5 sao..."></textarea>
+                    <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                        <input type="text" id="inputReviewUrl" class="form-input" style="flex: 1; min-width: 280px;" placeholder="https://shopee.vn/... hoặc https://shop.tiktok.com/... hoặc link rút gọn shp.ee / vt.tiktok.com">
+                        <button id="btnRunReviewAudit" class="btn btn-primary" onclick="runReviewAudit()" style="width: auto; padding: 10px 22px; font-weight: 800;">
+                            🛡️ SOI REVIEW & CHẤM ĐIỂM NGAY
+                        </button>
+                    </div>
                 </div>
 
-                <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
-                    <button id="btnRunReviewAudit" class="btn btn-primary" onclick="runReviewAudit()" style="width: auto; padding: 10px 20px; font-weight: 800;">
-                        🛡️ CHẤM ĐIỂM TIN CẬY & LƯU SQLITE
+                <!-- THANH TIỆN ÍCH: BOOKMARKLET 1-CLICK CHROME + COPY LỆNH MCP -->
+                <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center; padding: 10px 14px; border-radius: 10px; background: rgba(56, 189, 248, 0.08); border: 1px dashed rgba(56, 189, 248, 0.35); margin-bottom: 12px;">
+                    <button class="btn btn-secondary" onclick="copyChromeBookmarklet()" style="width: auto; font-weight: 800; color: var(--accent-blue); border-color: rgba(56, 189, 248, 0.45);">
+                        ⚡ Copy Script 1-Click Hút Review Trực Tiếp Trên Chrome
                     </button>
                     <button class="btn btn-secondary" onclick="copyReviewMcpPrompt()" style="width: auto; font-weight: 700;">
                         🤖 Copy Lệnh Nhờ IDE Phân Tích Nỗi Đau (MCP)
                     </button>
-                    <span style="font-size: 11.5px; color: var(--text-muted);">
-                        Công thức: Chất lượng thật 40% + Độ sạch 5★ 25% + Shop 20% + Ổn định 15% (Trần 49 / 69 / 74)
+                    <span style="font-size: 11.5px; color: var(--text-muted); flex: 1; min-width: 220px;">
+                        💡 Nếu Shopee/TikTok chặn server, tool tự quét review qua Google/Serper — hoặc mở trang sàn trên Chrome, mở F12 Console dán Script 1-Click để hút 100% review thật về đây!
                     </span>
                 </div>
+
+                <!-- TÙY CHỌN NÂNG CAO (THU GỌN MẶC ĐỊNH) -->
+                <details id="reviewAdvancedBox" style="background: var(--bg-input); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px;">
+                    <summary style="cursor: pointer; font-size: 12px; font-weight: 800; color: var(--text-muted);">
+                        ⚙️ Tùy chọn nâng cao (Nhập tên SP / Dán review thủ công / Tuổi shop nếu biết)
+                    </summary>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-top: 10px; margin-bottom: 10px;">
+                        <div class="form-group" style="margin: 0;">
+                            <label style="font-size: 11.5px; font-weight: 700;">🏷️ Tên sản phẩm (tự lấy từ link nếu để trống):</label>
+                            <input type="text" id="inputReviewProduct" class="form-input" placeholder="Để trống để tool tự nhận diện...">
+                        </div>
+                        <div style="display: flex; gap: 10px; align-items: flex-end;">
+                            <div class="form-group" style="margin: 0; flex: 1;">
+                                <label style="font-size: 11.5px; font-weight: 700;">⏳ Tuổi shop (để trống nếu không biết):</label>
+                                <input type="number" id="inputShopAge" class="form-input" value="" min="0" max="240" placeholder="Không rõ (tự tính 50%)">
+                            </div>
+                            <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; padding-bottom: 10px; cursor: pointer; white-space: nowrap;">
+                                <input type="checkbox" id="chkShopMall" style="width: 16px; height: 16px;"> 🏪 Shop Mall
+                            </label>
+                        </div>
+                    </div>
+                    <div class="form-group" style="margin: 0;">
+                        <label style="font-size: 11.5px; font-weight: 700; display: block; margin-bottom: 5px;">
+                            📝 Dán danh sách đánh giá thủ công (tùy chọn — 1 dòng/review, CSV hoặc JSON):
+                        </label>
+                        <textarea id="inputReviewRaw" class="form-input" rows="5" style="font-family: inherit; resize: vertical; line-height: 1.5;" placeholder="Để trống nếu bạn muốn tool tự cào từ link ở trên..."></textarea>
+                    </div>
+                </details>
             </div>
 
             <!-- KẾT QUẢ CHẤM ĐIỂM TỨC THÌ -->
@@ -2382,7 +2397,7 @@ APP_HTML = r"""<!DOCTYPE html>
                     <button class="btn btn-secondary" onclick="loadReviewHistory()" style="font-size: 11.5px; padding: 5px 12px; width: auto; font-weight: 700;">🔄 Làm Mới</button>
                 </div>
                 <div id="reviewHistoryList" style="display: flex; flex-direction: column; gap: 10px;">
-                    <div style="font-size: 12.5px; color: var(--text-muted);">Chưa có bản soi review nào. Hãy bấm "Nạp Dữ Liệu Mẫu Thử Ngay" để trải nghiệm!</div>
+                    <div style="font-size: 12.5px; color: var(--text-muted);">Chưa có bản soi review nào. Hãy dán link Shopee/TikTok Shop hoặc bấm "Nạp Dữ Liệu Mẫu Thử Ngay"!</div>
                 </div>
             </div>
         </div>
@@ -3975,14 +3990,25 @@ APP_HTML = r"""<!DOCTYPE html>
             }
         }
 
+        function escapeHtml(str) {
+            return String(str == null ? '' : str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
         async function loadSampleReviews() {
             try {
                 const sample = await window.pywebview.api.get_sample_reviews();
                 document.getElementById('inputReviewProduct').value = 'Tai nghe không dây chống ồn (Mẫu đối thủ)';
                 document.getElementById('inputReviewUrl').value = 'https://shopee.vn/tai-nghe-khong-day-chong-on-sample';
-                document.getElementById('inputShopAge').value = '14';
+                document.getElementById('inputShopAge').value = '';
                 document.getElementById('chkShopMall').checked = false;
                 document.getElementById('inputReviewRaw').value = sample || '';
+                const adv = document.getElementById('reviewAdvancedBox');
+                if (adv) adv.open = true;
             } catch (err) {
                 alert('Không nạp được dữ liệu mẫu: ' + err);
             }
@@ -3993,17 +4019,18 @@ APP_HTML = r"""<!DOCTYPE html>
             const url = (document.getElementById('inputReviewUrl').value || '').trim();
             const raw = (document.getElementById('inputReviewRaw').value || '').trim();
             const isMall = document.getElementById('chkShopMall').checked;
-            const shopAge = parseInt(document.getElementById('inputShopAge').value || '12', 10);
+            const ageStr = (document.getElementById('inputShopAge').value || '').trim();
+            const shopAge = ageStr === '' ? null : parseInt(ageStr, 10);
 
-            if (!raw) {
-                alert('Vui lòng dán ít nhất 1 dòng đánh giá (hoặc bấm "Nạp Dữ Liệu Mẫu Thử Ngay").');
+            if (!url && !raw && !product) {
+                alert('Vui lòng dán Link Shopee / TikTok Shop (hoặc bấm "Nạp Dữ Liệu Mẫu Thử Ngay").');
                 return;
             }
             const btn = document.getElementById('btnRunReviewAudit');
             btn.disabled = true;
-            btn.textContent = '⏳ Đang phân tích & chấm điểm...';
+            btn.textContent = '⏳ Đang soi & chấm điểm...';
             try {
-                const res = await window.pywebview.api.audit_product_reviews(product || 'Sản phẩm đối thủ', raw, url, isMall, shopAge);
+                const res = await window.pywebview.api.audit_product_reviews(product, raw, url, isMall, shopAge);
                 if (!res || !res.success) {
                     alert((res && res.error) || 'Lỗi khi chấm điểm review.');
                     return;
@@ -4014,7 +4041,18 @@ APP_HTML = r"""<!DOCTYPE html>
                 alert('Lỗi gọi API Soi Review: ' + err);
             } finally {
                 btn.disabled = false;
-                btn.textContent = '🛡️ CHẤM ĐIỂM TIN CẬY & LƯU SQLITE';
+                btn.textContent = '🛡️ SOI REVIEW & CHẤM ĐIỂM NGAY';
+            }
+        }
+
+        async function copyChromeBookmarklet() {
+            const apiBase = window.location.origin;
+            const script = `(async()=>{const els=[...document.querySelectorAll('.shopee-product-rating__main,[class*="review-item"],[class*="comment-item"],[data-e2e*="review"]')];const revs=els.map(e=>{const t=(e.innerText||'').replace(/\\s+/g,' ').trim();const stars=e.querySelectorAll('svg.icon-rating-solid,[class*="star-fill"]').length||5;return {rating:Math.min(5,Math.max(1,stars)),text:t.slice(0,400)};}).filter(x=>x.text.length>6);if(!revs.length){alert('Hãy cuộn xuống phần Đánh giá của sản phẩm trước khi chạy!');return;}const r=await fetch('${apiBase}/api/review-ingest',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({product_name:document.title.split('|')[0].trim(),product_url:location.href,reviews:revs})});const d=await r.json();alert(d.success?'✅ Đã hút '+revs.length+' review! Điểm Tin Cậy: '+d.result.trust_score+'/100 ('+d.result.tier_label+')':'❌ Lỗi: '+d.error);})();`;
+            try {
+                await navigator.clipboard.writeText(script);
+                alert('✅ Đã copy Script 1-Click!\n\nCách dùng trên Shopee / TikTok Shop:\n1. Mở trang sản phẩm & cuộn xuống phần Đánh giá.\n2. Bấm F12 -> Tab Console -> dán (Ctrl+V) và Enter.\n3. Toàn bộ review thật sẽ tự bắn thẳng về tool này & chấm điểm ngay!');
+            } catch (e) {
+                prompt('Copy script bên dưới:', script);
             }
         }
 
@@ -4033,6 +4071,9 @@ APP_HTML = r"""<!DOCTYPE html>
             const st = r.stats || {};
             const capsHtml = (r.applied_caps && r.applied_caps.length)
                 ? `<div style="margin-top:8px; padding:8px 12px; border-radius:8px; background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.3); font-size:12px; color:#dc2626; font-weight:700;">⚠️ Ngưỡng trần đã áp dụng: ${r.applied_caps.map(escapeHtml).join(' | ')}</div>`
+                : '';
+            const sourceNoteHtml = r.source_note
+                ? `<div style="margin-top:8px; padding:8px 12px; border-radius:8px; background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.3); font-size:12px; color:var(--text-main);">ℹ️ <b>Nguồn dữ liệu:</b> ${escapeHtml(r.source_note)}</div>`
                 : '';
 
             const reasonsHtml = (r.top_reasons || []).map(it => {
@@ -4080,6 +4121,7 @@ APP_HTML = r"""<!DOCTYPE html>
                         <div style="font-size:11.5px; font-weight:800; color:${c.text}; margin-top:4px;">${escapeHtml(r.tier_label)}</div>
                     </div>
                 </div>
+                ${sourceNoteHtml}
                 ${capsHtml}
                 <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px; margin-top:12px;">
                     ${bar('Chất lượng thật', comp.quality ?? 0, '40%')}
@@ -4388,15 +4430,21 @@ class WebviewAPI:
         from pipeline.review_auditor import SAMPLE_REVIEWS_TEXT
         return SAMPLE_REVIEWS_TEXT
 
-    def audit_product_reviews(self, product_name, raw_reviews, product_url="", is_mall=False, shop_age_months=12):
-        from pipeline.review_auditor import audit_reviews
+    def audit_product_reviews(self, product_name, raw_reviews, product_url="", is_mall=False, shop_age_months=None):
+        from pipeline.review_auditor import audit_from_url_or_text
         from database import save_review_audit
-        res = audit_reviews(
+        age_val = None
+        if shop_age_months is not None and str(shop_age_months).strip() != "":
+            try:
+                age_val = int(shop_age_months)
+            except Exception:
+                age_val = None
+        res = audit_from_url_or_text(
+            product_url=product_url,
             product_name=product_name,
             raw_reviews=raw_reviews,
-            product_url=product_url,
             is_mall=bool(is_mall),
-            shop_age_months=int(shop_age_months) if shop_age_months is not None else 12,
+            shop_age_months=age_val,
         )
         if res.get("success"):
             res["audit_id"] = save_review_audit(res)

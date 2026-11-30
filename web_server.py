@@ -1,5 +1,6 @@
 import os
 import sys
+import json
 import socket
 import argparse
 from pathlib import Path
@@ -249,6 +250,41 @@ async def download_mcp_installer(request: Request):
         media_type="application/octet-stream",
         headers={"Content-Disposition": "attachment; filename=Ket_Noi_Antigravity.bat"},
     )
+
+@app.options("/api/review-ingest")
+async def review_ingest_preflight():
+    return JSONResponse(
+        content={"ok": True},
+        headers={
+            "Access-Control-Allow-Origin": "*",
+            "Access-Control-Allow-Methods": "POST, OPTIONS",
+            "Access-Control-Allow-Headers": "Content-Type",
+        },
+    )
+
+@app.post("/api/review-ingest")
+async def review_ingest(request: Request):
+    """Nhận danh sách review hút trực tiếp từ Chrome Bookmarklet trên Shopee/TikTok Shop (hỗ trợ CORS)."""
+    try:
+        body = await request.json()
+        product_name = str(body.get("product_name") or "").strip()
+        product_url = str(body.get("product_url") or "").strip()
+        raw_reviews = body.get("reviews") or body.get("raw_reviews") or ""
+        is_mall = bool(body.get("is_mall", False))
+        shop_age = body.get("shop_age_months")
+        if isinstance(raw_reviews, list):
+            raw_reviews = json.dumps(raw_reviews, ensure_ascii=False)
+        res = api.audit_product_reviews(product_name, raw_reviews, product_url, is_mall, shop_age)
+        return JSONResponse(
+            content={"success": bool(res.get("success")), "result": res},
+            headers={"Access-Control-Allow-Origin": "*"},
+        )
+    except Exception as exc:
+        return JSONResponse(
+            status_code=500,
+            content={"success": False, "error": str(exc)},
+            headers={"Access-Control-Allow-Origin": "*"},
+        )
 
 # Gắn MCP Streamable HTTP Endpoint (/mcp) vào FastAPI (đặt sau cùng để không che route /api/*)
 app.mount("/", mcp_http_app)

@@ -9,9 +9,25 @@ Chấm Điểm Tin Cậy (0-100) cho sản phẩm Shopee & TikTok Shop:
 import re
 import csv
 import io
+import os
+import ssl
 import json
+import urllib.request
+import urllib.parse
 from collections import Counter
 from typing import Any
+
+import config
+
+_SSL_CTX = ssl.create_default_context()
+_SSL_CTX.check_hostname = False
+_SSL_CTX.verify_mode = ssl.CERT_NONE
+
+_BROWSER_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "application/json, text/html, */*;q=0.8",
+    "Accept-Language": "vi-VN,vi;q=0.9,en-US;q=0.8",
+}
 
 
 # Từ khóa lỗi giao hàng / đóng gói (tách riêng, KHÔNG trừ vào chất lượng sản phẩm)
@@ -409,3 +425,213 @@ SAMPLE_REVIEWS_TEXT = """1 sao | 2026-11-25 | Pin yếu kinh khủng, dùng chư
 5 sao | 2026-11-28 | Tốt, đánh giá để nhận quà hoàn tiền từ shop
 5 sao | 2026-11-29 | Dùng ổn trong tầm giá, đeo êm tai, kết nối nhanh với iPhone
 5 sao | 2026-11-29 | Âm bass ấm, dùng 4 ngày vẫn còn pin, rất đáng tiền"""
+
+
+def _resolve_short_url(url: str) -> str:
+    """Giải link rút gọn (shp.ee, s.shopee.vn, vt.tiktok.com) sang URL gốc nếu truy cập được."""
+    u = (url or "").strip()
+    if not u:
+        return ""
+    if not re.match(r"^https?://", u, re.IGNORECASE):
+        u = "https://" + u
+    try:
+        req = urllib.request.Request(u, headers=_BROWSER_HEADERS, method="GET")
+        with urllib.request.urlopen(req, timeout=6, context=_SSL_CTX) as resp:
+            return resp.geturl() or u
+    except Exception:
+        return u
+
+
+def _extract_info_from_url(url: str) -> dict[str, Any]:
+    """Tách platform, shopid, itemid và tên sản phẩm ước lượng từ URL Shopee/TikTok."""
+    u = (url or "").strip()
+    platform = detect_platform(u)
+    info: dict[str, Any] = {"platform": platform, "shopid": "", "itemid": "", "guessed_name": ""}
+
+    # Shopee dạng: shopee.vn/Ten-San-Pham-i.123456.7890123 hoặc /product/123456/7890123
+    m_i = re.search(r"-i\.(\d+)\.(\d+)", u)
+    m_p = re.search(r"/product/(\d+)/(\d+)", u)
+    if m_i:
+        info["shopid"], info["itemid"] = m_i.group(1), m_i.group(2)
+    elif m_p:
+        info["shopid"], info["itemid"] = m_p.group(1), m_p.group(2)
+
+    try:
+        path = urllib.parse.unquote(urllib.parse.urlparse(u).path).strip("/")
+        slug = path.split("/")[-1] if path else ""
+        slug = re.sub(r"-i\.\d+\.\d+$", "", slug)
+        slug = re.sub(r"[-_]+", " ", slug).strip()
+        if len(slug) >= 4 and not slug.isdigit():
+            info["guessed_name"] = slug[:120]
+    except Exception:
+        pass
+
+    return info
+
+
+def _try_fetch_shopee_ratings(shopid: str, itemid: str) -> list[dict[str, Any]]:
+    """Thử gọi endpoint đánh giá công khai của Shopee (trả [] nếu bị Shopee chặn WAF/login)."""
+    if not shopid or not itemid:
+        return []
+    api_url = (
+        f"https://shopee.vn/api/v2/item/get_ratings?filter=0&flag=1&itemid={itemid}"
+        f"&limit=40&offset=0&shopid={shopid}&type=0"
+    )
+    headers = dict(_BROWSER_HEADERS)
+    headers["Referer"] = f"https://shopee.vn/product/{shopid}/{itemid}"
+    try:
+        req = urllib.request.Request(api_url, headers=headers)
+        with urllib.request.urlopen(req, timeout=6, context=_SSL_CTX) as resp:
+            payload = json.loads(resp.read().decode("utf-8", errors="ignore"))
+        ratings = (payload.get("data") or {}).get("ratings") or []
+        out = []
+        for r in ratings:
+            comment = str(r.get("comment") or "").strip()
+            if not comment:
+                continue
+            ctime = r.get("ctime")
+            dt_str = ""
+            if isinstance(ctime, (int, float)) and ctime > 0:
+                import datetime
+                dt_str = datetime.datetime.fromtimestamp(ctime).strftime("%Y-%m-%d")
+            out.append({
+                "rating": _clamp_rating(r.get("rating_star", 5)),
+                "text": comment,
+                "date": dt_str,
+            })
+        return out
+    except Exception:
+        return []
+
+
+def _fallback_serper_review_snippets(query_name: str, product_url: str = "") -> tuple[list[dict[str, Any]], str]:
+    """Khi Shopee/TikTok chặn bot server-side, tự động dùng Serper.dev gom review thực tế từ Google."""
+    serper_key = (getattr(config, "SERPER_API_KEY", "") or os.getenv("SERPER_API_KEY", "")).strip()
+    if not serper_key:
+        return [], ""
+
+    search_term = query_name.strip()
+    if not search_term and product_url:
+        search_term = product_url
+    if not search_term:
+        return [], ""
+
+    queries = [
+        f'{search_term} review đánh giá có tốt không',
+        f'{search_term} lỗi chê kém chất lượng lừa đảo',
+    ]
+    reviews: list[dict[str, Any]] = []
+    seen_snip: set[str] = set()
+    best_title = ""
+
+    for q in queries:
+        try:
+            req = urllib.request.Request(
+                "https://google.serper.dev/search",
+                data=json.dumps({"q": q, "gl": "vn", "hl": "vi", "num": 10}).encode("utf-8"),
+                headers={"X-API-KEY": serper_key, "Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=8, context=_SSL_CTX) as resp:
+                data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            for item in data.get("organic", []) or []:
+                title = str(item.get("title") or "").strip()
+                snippet = str(item.get("snippet") or "").strip()
+                if not best_title and title and len(title) > 8:
+                    best_title = re.split(r"[-|–]", title)[0].strip()
+                if snippet and snippet.lower() not in seen_snip:
+                    seen_snip.add(snippet.lower())
+                    reviews.append({
+                        "rating": _infer_rating_from_text(snippet),
+                        "text": f"{title}: {snippet}" if title else snippet,
+                        "date": str(item.get("date") or "").strip(),
+                    })
+        except Exception:
+            continue
+
+    return reviews, best_title
+
+
+def audit_from_url_or_text(
+    product_url: str = "",
+    product_name: str = "",
+    raw_reviews: str = "",
+    is_mall: bool = False,
+    shop_age_months: int | None = None,
+) -> dict[str, Any]:
+    """Hàm tổng hợp thông minh:
+    - Nếu có `raw_reviews` -> chấm trực tiếp 100% chính xác.
+    - Nếu CHỈ có `product_url` (Shopee / TikTok Shop) -> tự giải link, thử cào trực tiếp; nếu sàn chặn anti-bot thì tự fallback qua Serper.dev để vẫn có kết quả ngay + hướng dẫn dùng Bookmarklet 1-Click trên Chrome để hút 100% review thật."""
+    clean_url = (product_url or "").strip()
+    clean_name = (product_name or "").strip()
+    clean_raw = (raw_reviews or "").strip()
+
+    source_mode = "manual_reviews"
+    source_note = "Chấm từ danh sách đánh giá gốc đã nạp."
+
+    resolved_url = clean_url
+    url_info = _extract_info_from_url(clean_url) if clean_url else {"platform": "Khác", "shopid": "", "itemid": "", "guessed_name": ""}
+
+    if not clean_raw:
+        if not clean_url and not clean_name:
+            return {
+                "success": False,
+                "error": "Vui lòng dán Link Shopee / TikTok Shop (hoặc dán danh sách đánh giá).",
+            }
+
+        # Giải link rút gọn nếu cần
+        if clean_url and any(short in clean_url.lower() for short in ("shp.ee", "s.shopee.vn", "vt.tiktok.com", "vm.tiktok.com")):
+            resolved_url = _resolve_short_url(clean_url)
+            url_info = _extract_info_from_url(resolved_url)
+
+        if not clean_name:
+            clean_name = url_info.get("guessed_name") or "Sản phẩm từ link"
+
+        fetched_reviews: list[dict[str, Any]] = []
+        if url_info.get("platform") == "Shopee" and url_info.get("shopid") and url_info.get("itemid"):
+            fetched_reviews = _try_fetch_shopee_ratings(url_info["shopid"], url_info["itemid"])
+
+        if fetched_reviews:
+            source_mode = "shopee_direct"
+            source_note = f"Đã cào trực tiếp {len(fetched_reviews)} đánh giá từ Shopee."
+            reviews_payload: str | list[dict[str, Any]] = fetched_reviews
+        else:
+            # Sàn chặn server-side WAF -> tự fallback qua Serper.dev để gom review thực tế trên Google
+            serper_reviews, detected_title = _fallback_serper_review_snippets(
+                clean_name if clean_name != "Sản phẩm từ link" else "",
+                resolved_url,
+            )
+            if detected_title and (not product_name or clean_name == "Sản phẩm từ link"):
+                clean_name = detected_title
+            if serper_reviews:
+                source_mode = "serper_fallback"
+                source_note = (
+                    "Shopee/TikTok chặn cào trực tiếp từ server nên tool đã tự động quét "
+                    f"{len(serper_reviews)} trích đoạn đánh giá thực tế qua Google/Serper. "
+                    "Muốn hút 100% review 1-5★ trong trang sàn, hãy bấm Bookmarklet 1-Click ngay trên Chrome!"
+                )
+                reviews_payload = serper_reviews
+            else:
+                return {
+                    "success": False,
+                    "error": (
+                        "Shopee/TikTok đang chặn server truy cập trực tiếp link này. "
+                        "Hãy dùng nút '⚡ Bookmarklet 1-Click Hút Review Trên Chrome' ở bên dưới để hút 100% review đang mở trên trình duyệt về tool chỉ với 1 click!"
+                    ),
+                }
+    else:
+        if not clean_name:
+            clean_name = url_info.get("guessed_name") or "Sản phẩm đối thủ"
+        reviews_payload = clean_raw
+
+    result = audit_reviews(
+        product_name=clean_name,
+        raw_reviews=reviews_payload,
+        product_url=resolved_url,
+        is_mall=bool(is_mall),
+        shop_age_months=shop_age_months,
+    )
+    if result.get("success"):
+        result["source_mode"] = source_mode
+        result["source_note"] = source_note
+    return result
