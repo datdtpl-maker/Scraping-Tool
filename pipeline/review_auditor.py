@@ -232,6 +232,7 @@ def audit_reviews(
     defect_reason_counts = Counter()
 
     evidence_defects: list[dict[str, Any]] = []
+    evidence_praise: list[dict[str, Any]] = []
     evidence_flagged_5star: list[dict[str, Any]] = []
     evidence_shipping: list[dict[str, Any]] = []
 
@@ -298,6 +299,13 @@ def audit_reviews(
                 evidence_flagged_5star.append({
                     "rating": rating,
                     "tag": " · ".join(flags[:2]),
+                    "date": dt,
+                    "quote": body,
+                })
+            else:
+                evidence_praise.append({
+                    "rating": rating,
+                    "tag": "Khen thật",
                     "date": dt,
                     "quote": body,
                 })
@@ -405,6 +413,7 @@ def audit_reviews(
         "top_reasons": top_reasons[:6],
         "evidence": {
             "defects": evidence_defects[:10],
+            "praise": evidence_praise[:10],
             "flagged_5star": evidence_flagged_5star[:10],
             "shipping": evidence_shipping[:5],
         },

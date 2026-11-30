@@ -4085,14 +4085,21 @@ APP_HTML = r"""<!DOCTYPE html>
             }).join('');
 
             const evDefects = ((r.evidence && r.evidence.defects) || []).map(q =>
-                `<div style="padding:8px 10px; border-radius:8px; background:var(--bg-input); border:1px solid var(--border); font-size:12px;">
+                `<div style="padding:8px 10px; border-radius:8px; background:var(--bg-input); border-left:3px solid #ef4444; font-size:12px;">
                     <span style="font-weight:800; color:#ef4444;">${q.rating}★ [${escapeHtml(q.tag)}]</span> ${q.date ? `<span style="color:var(--text-muted);">(${escapeHtml(q.date)})</span>` : ''}
                     <div style="margin-top:3px; color:var(--text-main);">"${escapeHtml(q.quote)}"</div>
                 </div>`
             ).join('');
 
+            const evPraise = ((r.evidence && r.evidence.praise) || []).map(q =>
+                `<div style="padding:8px 10px; border-radius:8px; background:var(--bg-input); border-left:3px solid #10b981; font-size:12px;">
+                    <span style="font-weight:800; color:#059669;">${q.rating}★ [Khen thật]</span> ${q.date ? `<span style="color:var(--text-muted);">(${escapeHtml(q.date)})</span>` : ''}
+                    <div style="margin-top:3px; color:var(--text-main);">"${escapeHtml(q.quote)}"</div>
+                </div>`
+            ).join('');
+
             const evFlags = ((r.evidence && r.evidence.flagged_5star) || []).map(q =>
-                `<div style="padding:8px 10px; border-radius:8px; background:var(--bg-input); border:1px solid var(--border); font-size:12px;">
+                `<div style="padding:8px 10px; border-radius:8px; background:var(--bg-input); border-left:3px solid #f59e0b; font-size:12px;">
                     <span style="font-weight:800; color:#d97706;">${q.rating}★ [${escapeHtml(q.tag)}]</span> ${q.date ? `<span style="color:var(--text-muted);">(${escapeHtml(q.date)})</span>` : ''}
                     <div style="margin-top:3px; color:var(--text-main);">"${escapeHtml(q.quote)}"</div>
                 </div>`
@@ -4129,33 +4136,68 @@ APP_HTML = r"""<!DOCTYPE html>
                     ${bar('Uy tín Shop', comp.shop ?? 0, '20%')}
                     ${bar('Độ ổn định', comp.stability ?? 0, '15%')}
                 </div>
-                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:14px; margin-top:14px;">
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:14px; margin-top:14px;">
                     <div>
-                        <div style="font-size:12.5px; font-weight:800; margin-bottom:8px;">📌 LÝ DO CHÍNH & CỜ CẢNH BÁO</div>
-                        <div style="display:flex; flex-direction:column; gap:6px;">${reasonsHtml || '<span style="font-size:12px;color:var(--text-muted);">Không phát hiện lỗi nổi bật.</span>'}</div>
+                        <div style="font-size:12.5px; font-weight:800; margin-bottom:8px; color:#ef4444;">👎 LỜI CHÊ THẬT (1–3★ LỖI SẢN PHẨM)</div>
+                        <div style="display:flex; flex-direction:column; gap:6px; max-height:260px; overflow-y:auto;">${evDefects || '<span style="font-size:12px;color:var(--text-muted);">Không có lời chê lỗi sản phẩm.</span>'}</div>
                     </div>
                     <div>
-                        <div style="font-size:12.5px; font-weight:800; margin-bottom:8px;">💬 BẰNG CHỨNG TRÍCH DẪN GỐC</div>
-                        <div style="display:flex; flex-direction:column; gap:6px; max-height:260px; overflow-y:auto;">${evDefects}${evFlags || (!evDefects ? '<span style="font-size:12px;color:var(--text-muted);">Chưa có trích dẫn cảnh báo.</span>' : '')}</div>
+                        <div style="font-size:12.5px; font-weight:800; margin-bottom:8px; color:#059669;">👍 LỜI KHEN THẬT (4–5★ SẠCH)</div>
+                        <div style="display:flex; flex-direction:column; gap:6px; max-height:260px; overflow-y:auto;">${evPraise || '<span style="font-size:12px;color:var(--text-muted);">Chưa có trích dẫn khen thật (hãy bấm Soi lại để tách thêm cột Khen thật).</span>'}</div>
+                    </div>
+                    <div>
+                        <div style="font-size:12.5px; font-weight:800; margin-bottom:8px; color:#d97706;">🚩 CỜ 5★ ẢO & LÝ DO TRỪ ĐIỂM</div>
+                        <div style="display:flex; flex-direction:column; gap:6px; margin-bottom:8px;">${reasonsHtml}</div>
+                        <div style="display:flex; flex-direction:column; gap:6px; max-height:180px; overflow-y:auto;">${evFlags || '<span style="font-size:12px;color:var(--text-muted);">Không có cờ 5★ bất thường.</span>'}</div>
                     </div>
                 </div>`;
+        }
+
+        let _cachedReviewAudits = [];
+
+        function viewReviewAuditDetail(id) {
+            const item = _cachedReviewAudits.find(x => x.id === id);
+            if (!item) return;
+            const normalized = {
+                product_name: item.product_name,
+                product_url: item.product_url,
+                platform: item.platform,
+                trust_score: item.trust_score,
+                tier: item.tier,
+                tier_label: item.tier_label,
+                applied_caps: item.applied_caps || [],
+                components: item.components || {},
+                stats: {
+                    total_reviews: item.total_reviews,
+                    real_defect_count: item.real_defect_count,
+                    severe_count: item.severe_count,
+                    shipping_count: item.shipping_count,
+                    flagged_5star_count: item.flagged_5star_count,
+                },
+                top_reasons: item.reasons || [],
+                evidence: item.evidence || {},
+            };
+            renderReviewAuditResult(normalized);
+            const box = document.getElementById('reviewResultBox');
+            if (box) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
 
         async function loadReviewHistory() {
             try {
                 if (!window.pywebview || !window.pywebview.api || !window.pywebview.api.get_review_audits) return;
                 const list = await window.pywebview.api.get_review_audits(30, '');
+                _cachedReviewAudits = Array.isArray(list) ? list : [];
                 const container = document.getElementById('reviewHistoryList');
                 if (!container) return;
-                if (!Array.isArray(list) || list.length === 0) {
-                    container.innerHTML = '<div style="font-size:12.5px; color:var(--text-muted);">Chưa có bản soi review nào. Hãy bấm "Nạp Dữ Liệu Mẫu Thử Ngay" để trải nghiệm!</div>';
+                if (_cachedReviewAudits.length === 0) {
+                    container.innerHTML = '<div style="font-size:12.5px; color:var(--text-muted);">Chưa có bản soi review nào. Hãy dán link Shopee/TikTok Shop hoặc bấm "Nạp Dữ Liệu Mẫu Thử Ngay"!</div>';
                     return;
                 }
-                container.innerHTML = list.map(item => {
+                container.innerHTML = _cachedReviewAudits.map(item => {
                     const color = item.tier === 'green' ? '#10b981' : (item.tier === 'red' ? '#ef4444' : '#f59e0b');
                     const aiNote = item.ai_notes ? `<div style="margin-top:6px; padding:6px 10px; border-radius:6px; background:rgba(56,189,248,0.1); font-size:12px; color:var(--text-main);"><b>🤖 Phân tích IDE:</b> ${escapeHtml(item.ai_notes)}</div>` : '';
                     return `<div style="padding:12px 14px; border-radius:10px; background:var(--bg-input); border:1px solid var(--border); display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap;">
-                        <div style="flex:1; min-width:220px;">
+                        <div style="flex:1; min-width:220px; cursor:pointer;" onclick="viewReviewAuditDetail(${item.id})" title="Bấm để xem chi tiết nội dung Khen / Chê">
                             <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                                 <span style="font-weight:900; font-size:14px; color:${color}; padding:2px 8px; border-radius:8px; border:1px solid ${color};">${item.trust_score}/100</span>
                                 <span style="font-weight:800; font-size:13.5px; color:var(--text-main);">${escapeHtml(item.product_name)}</span>
@@ -4166,9 +4208,18 @@ APP_HTML = r"""<!DOCTYPE html>
                             </div>
                             ${aiNote}
                         </div>
-                        <button class="btn btn-secondary" onclick="deleteReviewAuditItem(${item.id})" style="width:auto; font-size:11px; padding:4px 10px; color:var(--danger); border-color:rgba(239,68,68,0.3);">🗑️ Xóa</button>
+                        <div style="display:flex; gap:6px; align-items:center;">
+                            <button class="btn btn-primary" onclick="viewReviewAuditDetail(${item.id})" style="width:auto; font-size:11.5px; padding:5px 12px; font-weight:800;">👁️ Xem Khen / Chê</button>
+                            <button class="btn btn-secondary" onclick="deleteReviewAuditItem(${item.id})" style="width:auto; font-size:11px; padding:4px 10px; color:var(--danger); border-color:rgba(239,68,68,0.3);">🗑️ Xóa</button>
+                        </div>
                     </div>`;
                 }).join('');
+
+                // Tự động mở sẵn chi tiết bản soi mới nhất nếu khung kết quả đang ẩn
+                const box = document.getElementById('reviewResultBox');
+                if (box && box.style.display === 'none' && _cachedReviewAudits.length > 0) {
+                    viewReviewAuditDetail(_cachedReviewAudits[0].id);
+                }
             } catch (err) {
                 console.error('Lỗi tải lịch sử soi review:', err);
             }
