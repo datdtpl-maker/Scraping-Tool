@@ -195,14 +195,19 @@ _NEGATION_PREFIX_RE = re.compile(
 
 
 def _has_unnegated_keyword(low_text: str, kw: str) -> bool:
-    """Kiểm tra từ khóa lỗi có xuất hiện THẬT hay bị phủ định ('k kích ứng', 'không dị ứng', 'giảm kích ứng')."""
+    """Kiểm tra từ khóa lỗi có xuất hiện THẬT hay bị phủ định ('k kích ứng', 'ko nóng rát hay kích ứng', 'giảm kích ứng')."""
     start = 0
     while True:
         idx = low_text.find(kw, start)
         if idx == -1:
             return False
-        prefix = low_text[max(0, idx - 18):idx]
-        if not _NEGATION_PREFIX_RE.search(prefix):
+        # Lấy tối đa 32 ký tự trước từ khóa trong cùng 1 vế câu (ngắt tại dấu chấm/phẩy)
+        clause_prefix = low_text[max(0, idx - 32):idx]
+        clause_prefix = re.split(r"[.!?\n]", clause_prefix)[-1]
+        is_negated = bool(_NEGATION_PREFIX_RE.search(clause_prefix)) or bool(
+            re.search(r"(?:^|\s)(?:không|ko|k|chưa|chẳng)\s+[^.!?\n]{0,20}(?:hay|hoặc|và|gây|bị)\s+$", clause_prefix, re.IGNORECASE)
+        )
+        if not is_negated:
             return True
         start = idx + len(kw)
 

@@ -159,8 +159,8 @@ document.addEventListener("DOMContentLoaded", () => {
             return null;
           };
 
-          // Chạy lật trang tự động theo từng mức sao (1★ -> 2★ -> 3★ -> 5★)
-          const tiers = [1, 2, 3, 5];
+          // Chạy lật trang tự động theo ĐẦY ĐỦ cả 5 mức sao (1★ -> 2★ -> 3★ -> 4★ -> 5★)
+          const tiers = [1, 2, 3, 4, 5];
           let usedTierFilter = false;
 
           for (const star of tiers) {
@@ -171,22 +171,25 @@ document.addEventListener("DOMContentLoaded", () => {
 
             filterBtn.el.scrollIntoView({ block: "center" });
             filterBtn.el.click();
-            await sleep(850);
+            await sleep(950);
 
+            let emptyPageStreak = 0;
             for (let page = 1; page <= maxPagesPerTier; page++) {
-              const beforeCount = reviews.length;
-              scrapeVisibleDomReviews(star);
+              const addedHere = scrapeVisibleDomReviews(star);
+              if (addedHere === 0) {
+                emptyPageStreak++;
+              } else {
+                emptyPageStreak = 0;
+              }
+              // Chỉ dừng sớm khi 3 trang liên tiếp đều không có thêm bình luận mới (tránh bỏ sót trang kế tiếp)
+              if (page >= maxPagesPerTier || emptyPageStreak >= 3) break;
 
-              if (page >= maxPagesPerTier) break;
               const nextBtn = findNextPageBtn();
               if (!nextBtn) break;
 
+              nextBtn.scrollIntoView({ block: "center" });
               nextBtn.click();
-              await sleep(750);
-
-              // Nếu bấm Next mà không xuất hiện thêm review mới nào nữa -> hết trang
-              const afterAdded = scrapeVisibleDomReviews(star);
-              if (reviews.length === beforeCount && afterAdded === 0) break;
+              await sleep(900);
             }
           }
 

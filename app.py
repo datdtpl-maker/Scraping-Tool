@@ -3982,6 +3982,44 @@ APP_HTML = r"""<!DOCTYPE html>
             }
         }
 
+        function copyTextSafe(text, btnEl) {
+            const done = () => {
+                if (btnEl) {
+                    const old = btnEl.textContent;
+                    btnEl.textContent = '✅ Đã Copy!';
+                    setTimeout(() => { btnEl.textContent = old; }, 1800);
+                }
+            };
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+            } else {
+                fallbackCopy(text, done);
+            }
+        }
+
+        function fallbackCopy(text, onDone) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.left = '-9999px';
+            ta.style.top = '0';
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            try {
+                document.execCommand('copy');
+                if (onDone) onDone();
+            } catch (e) {
+                prompt('Copy lệnh bên dưới:', text);
+            }
+            document.body.removeChild(ta);
+        }
+
+        function copyReviewStrategyCmd(productName, btnEl) {
+            const cmd = `Dùng MCP keyword-hunter gọi hunter_query_review_audits để đọc bản Soi Review mới nhất (${productName || 'sản phẩm vừa soi'}), đọc toàn bộ bình luận chê để rút ra Cần khắc phục gì, đọc bình luận khen thật để rút ra Điểm mạnh gì, chốt đề xuất NÊN LÀM / CÂN NHẮC / KHÔNG NÊN LÀM kèm góc bán hàng, rồi gọi hunter_submit_review_strategy lưu kết quả về Web.`;
+            copyTextSafe(cmd, btnEl);
+        }
+
         function escapeHtml(str) {
             return String(str == null ? '' : str)
                 .replace(/&/g, '&amp;')
@@ -4143,10 +4181,13 @@ APP_HTML = r"""<!DOCTYPE html>
                         ${angleHtml}
                     </div>`;
             } else {
+                const safeProd = escapeHtml(r.product_name || '').replace(/'/g, '');
                 aiStrategyHtml = `
-                    <div style="margin-top:12px; padding:10px 14px; border-radius:10px; background:rgba(56,189,248,0.08); border:1px dashed rgba(56,189,248,0.4); font-size:12.5px; color:var(--text-main); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                    <div style="margin-top:12px; padding:12px 14px; border-radius:10px; background:rgba(56,189,248,0.08); border:1.5px dashed rgba(56,189,248,0.45); font-size:12.5px; color:var(--text-main); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                         <span>🤖 <b>Chưa có AI đánh giá chiến lược (Điểm mạnh / Cần khắc phục / Nên copy làm hay không)</b></span>
-                        <span>👉 Nhắn vào Antigravity IDE bất kỳ máy nào: <code style="color:var(--primary); font-weight:800;">phân tích review mới nhất</code></span>
+                        <button class="btn btn-primary" onclick="copyReviewStrategyCmd('${safeProd}', this)" style="width:auto; padding:6px 14px; font-size:12px; font-weight:800;">
+                            📋 Copy Lệnh Phân Tích AI (MCP)
+                        </button>
                     </div>`;
             }
 
