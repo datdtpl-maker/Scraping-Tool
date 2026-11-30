@@ -4016,7 +4016,8 @@ APP_HTML = r"""<!DOCTYPE html>
         }
 
         function copyReviewStrategyCmd(productName, btnEl) {
-            const cmd = `Dùng MCP keyword-hunter gọi hunter_query_review_audits để đọc bản Soi Review mới nhất (${productName || 'sản phẩm vừa soi'}), đọc toàn bộ bình luận chê để rút ra Cần khắc phục gì, đọc bình luận khen thật để rút ra Điểm mạnh gì, chốt đề xuất NÊN LÀM / CÂN NHẮC / KHÔNG NÊN LÀM kèm góc bán hàng, rồi gọi hunter_submit_review_strategy lưu kết quả về Web.`;
+            const pName = productName || 'sản phẩm vừa soi';
+            const cmd = `Dùng MCP keyword-hunter gọi hunter_query_review_audits để đọc bản Soi Review mới nhất của sản phẩm "${pName}". Dựa trực tiếp vào tên sản phẩm và toàn bộ bình luận khen thật (4-5★) vs chê thật (1-3★), hãy xuất cho tôi bộ INSIGHT LÀM SẢN PHẨM REUP / CẢI TIẾN gồm: (1) Điểm mạnh cốt lõi phải giữ nguyên từ review khen thật; (2) Lỗi/nỗi đau đối thủ cần khắc phục triệt để từ review chê thật; (3) Đề xuất định vị sản phẩm Reup theo đúng tên "${pName}" (công thức/bao bì/tem mác/combo/giá bán) + 3 góc Hook content TikTok/Shopee đánh thẳng nỗi đau đối thủ; (4) Chốt NÊN LÀM / CÂN NHẮC / KHÔNG NÊN LÀM (chấm 1-10) rồi gọi hunter_submit_review_strategy lưu toàn bộ kết quả về Web.`;
             copyTextSafe(cmd, btnEl);
         }
 
@@ -4159,13 +4160,17 @@ APP_HTML = r"""<!DOCTYPE html>
                 const angleHtml = stg.copy_angle
                     ? `<div style="margin-top:10px; padding:8px 12px; border-radius:8px; background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.3); font-size:12.5px;"><b>🎯 Góc bán hàng / USP thắng đối thủ:</b> ${escapeHtml(stg.copy_angle)}</div>`
                     : '';
+                const safeProdDone = escapeHtml(r.product_name || '').replace(/'/g, '');
                 aiStrategyHtml = `
                     <div style="margin-top:12px; padding:14px 16px; border-radius:12px; background:${vStyle.bg}; border:1.5px solid ${vStyle.border};">
                         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
                             <div style="font-size:13.5px; font-weight:900; color:${vStyle.text};">
                                 ${vStyle.icon} ĐỀ XUẤT AI (MCP): ${escapeHtml(stg.verdict)} ${stg.verdict_score ? `(${stg.verdict_score}/10)` : ''}
                             </div>
-                            <span style="font-size:11px; color:var(--text-muted);">${escapeHtml(stg.analyzed_at || '')}</span>
+                            <div style="display:flex; align-items:center; gap:8px;">
+                                <span style="font-size:11px; color:var(--text-muted);">${escapeHtml(stg.analyzed_at || '')}</span>
+                                <button class="btn btn-secondary" onclick="copyReviewStrategyCmd('${safeProdDone}', this)" style="width:auto; padding:4px 10px; font-size:11px; font-weight:700;">📋 Copy Prompt Reup Insight</button>
+                            </div>
                         </div>
                         <div style="font-size:12.5px; font-weight:600; color:var(--text-main); margin-bottom:10px;">${escapeHtml(stg.verdict_reason || '')}</div>
                         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(250px, 1fr)); gap:12px;">
