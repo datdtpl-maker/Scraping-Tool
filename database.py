@@ -171,10 +171,15 @@ def init_db():
         evidence_json TEXT DEFAULT '{}',
         applied_caps_json TEXT DEFAULT '[]',
         ai_notes TEXT DEFAULT '',
+        ai_strategy_json TEXT DEFAULT '{}',
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     );
     """)
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_review_audits_created ON review_audits(created_at DESC);")
+    cursor.execute("PRAGMA table_info(review_audits);")
+    rev_cols = {row[1] for row in cursor.fetchall()}
+    if "ai_strategy_json" not in rev_cols:
+        cursor.execute("ALTER TABLE review_audits ADD COLUMN ai_strategy_json TEXT DEFAULT '{}';")
 
     conn.commit()
     conn.close()
@@ -837,6 +842,7 @@ def get_review_audits(limit: int = 50, search: str = "", audit_id: int = 0) -> l
             ("reasons_json", []),
             ("evidence_json", {}),
             ("applied_caps_json", []),
+            ("ai_strategy_json", {}),
         ]:
             try:
                 d[col.replace("_json", "")] = json.loads(d.get(col) or json.dumps(fallback))
@@ -844,6 +850,23 @@ def get_review_audits(limit: int = 50, search: str = "", audit_id: int = 0) -> l
                 d[col.replace("_json", "")] = fallback
         results.append(d)
     return results
+
+
+def save_review_ai_strategy(audit_id: int, strategy: dict) -> bool:
+    """Lưu đánh giá chiến lược AI (Điểm mạnh, Cần khắc phục, Đề xuất Nên/Không nên làm) từ MCP vào SQLite."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    verdict = str(strategy.get("verdict") or "").strip()
+    reason = str(strategy.get("verdict_reason") or "").strip()
+    short_note = f"[{verdict}] {reason}".strip() if verdict else reason
+    cursor.execute(
+        "UPDATE review_audits SET ai_strategy_json = ?, ai_notes = ? WHERE id = ?",
+        (json.dumps(strategy, ensure_ascii=False), short_note, int(audit_id)),
+    )
+    changed = cursor.rowcount > 0
+    conn.commit()
+    conn.close()
+    return changed
 
 
 def update_review_audit_ai_notes(audit_id: int, ai_notes: str) -> bool:

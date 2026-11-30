@@ -4107,6 +4107,49 @@ APP_HTML = r"""<!DOCTYPE html>
                     </div>
                 </div>`;
 
+            const stg = (r.ai_strategy && r.ai_strategy.verdict) ? r.ai_strategy : null;
+            let aiStrategyHtml = '';
+            if (stg) {
+                const vUpper = String(stg.verdict || '').toUpperCase();
+                const vStyle = vUpper.includes('KHÔNG')
+                    ? { bg: 'rgba(239,68,68,0.12)', border: '#ef4444', text: '#dc2626', icon: '🔴' }
+                    : (vUpper.includes('NÊN')
+                        ? { bg: 'rgba(16,185,129,0.12)', border: '#10b981', text: '#059669', icon: '🟢' }
+                        : { bg: 'rgba(245,158,11,0.12)', border: '#f59e0b', text: '#d97706', icon: '🟡' });
+                const strengthsLi = (stg.strengths || []).map(x => `<li style="margin-bottom:4px;">${escapeHtml(x)}</li>`).join('');
+                const improvementsLi = (stg.improvements || []).map(x => `<li style="margin-bottom:4px;">${escapeHtml(x)}</li>`).join('');
+                const angleHtml = stg.copy_angle
+                    ? `<div style="margin-top:10px; padding:8px 12px; border-radius:8px; background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.3); font-size:12.5px;"><b>🎯 Góc bán hàng / USP thắng đối thủ:</b> ${escapeHtml(stg.copy_angle)}</div>`
+                    : '';
+                aiStrategyHtml = `
+                    <div style="margin-top:12px; padding:14px 16px; border-radius:12px; background:${vStyle.bg}; border:1.5px solid ${vStyle.border};">
+                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+                            <div style="font-size:13.5px; font-weight:900; color:${vStyle.text};">
+                                ${vStyle.icon} ĐỀ XUẤT AI (MCP): ${escapeHtml(stg.verdict)} ${stg.verdict_score ? `(${stg.verdict_score}/10)` : ''}
+                            </div>
+                            <span style="font-size:11px; color:var(--text-muted);">${escapeHtml(stg.analyzed_at || '')}</span>
+                        </div>
+                        <div style="font-size:12.5px; font-weight:600; color:var(--text-main); margin-bottom:10px;">${escapeHtml(stg.verdict_reason || '')}</div>
+                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(250px, 1fr)); gap:12px;">
+                            <div style="background:var(--bg-card); padding:10px 12px; border-radius:8px; border:1px solid var(--border);">
+                                <div style="font-size:12px; font-weight:800; color:#059669; margin-bottom:6px;">💪 ĐIỂM MẠNH CẦN GIỮ (Từ bình luận khen thật)</div>
+                                <ul style="margin:0; padding-left:18px; font-size:12px; color:var(--text-main);">${strengthsLi || '<li>Chưa có dữ liệu</li>'}</ul>
+                            </div>
+                            <div style="background:var(--bg-card); padding:10px 12px; border-radius:8px; border:1px solid var(--border);">
+                                <div style="font-size:12px; font-weight:800; color:#dc2626; margin-bottom:6px;">🛠️ CẦN KHẮC PHỤC ĐỂ THẮNG ĐỐI THỦ (Từ bình luận chê)</div>
+                                <ul style="margin:0; padding-left:18px; font-size:12px; color:var(--text-main);">${improvementsLi || '<li>Chưa có dữ liệu</li>'}</ul>
+                            </div>
+                        </div>
+                        ${angleHtml}
+                    </div>`;
+            } else {
+                aiStrategyHtml = `
+                    <div style="margin-top:12px; padding:10px 14px; border-radius:10px; background:rgba(56,189,248,0.08); border:1px dashed rgba(56,189,248,0.4); font-size:12.5px; color:var(--text-main); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                        <span>🤖 <b>Chưa có AI đánh giá chiến lược (Điểm mạnh / Cần khắc phục / Nên copy làm hay không)</b></span>
+                        <span>👉 Nhắn vào Antigravity IDE bất kỳ máy nào: <code style="color:var(--primary); font-weight:800;">phân tích review mới nhất</code></span>
+                    </div>`;
+            }
+
             box.innerHTML = `
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; padding-bottom:12px; border-bottom:1px solid var(--border);">
                     <div>
@@ -4120,6 +4163,7 @@ APP_HTML = r"""<!DOCTYPE html>
                         <div style="font-size:11.5px; font-weight:800; color:${c.text}; margin-top:4px;">${escapeHtml(r.tier_label)}</div>
                     </div>
                 </div>
+                ${aiStrategyHtml}
                 ${sourceNoteHtml}
                 ${capsHtml}
                 <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px; margin-top:12px;">
@@ -4168,6 +4212,7 @@ APP_HTML = r"""<!DOCTYPE html>
                 },
                 top_reasons: item.reasons || [],
                 evidence: item.evidence || {},
+                ai_strategy: item.ai_strategy || {},
             };
             renderReviewAuditResult(normalized);
             const box = document.getElementById('reviewResultBox');

@@ -78,7 +78,16 @@ Bạn đóng vai trò Chuyên gia Nghiên cứu Từ khóa, Sản phẩm Ngách 
   1. Gọi `hunter_trigger_niche_harvest(seed_keyword=...)` để máy chủ tự động quét SERP + mở rộng A-Z vào hàng đợi.
   2. Sau khi cào xong, gọi `hunter_fetch_pending_batch()` để chấm điểm và lưu vào Kho Vàng bằng `hunter_submit_evaluations()`.
 
-### 5. NGUYÊN TẮC ĐỐI ĐÁP VỚI NGƯỜI DÙNG
+### 5. QUY TRÌNH PHÂN TÍCH CHIẾN LƯỢC SẢN PHẨM TỪ SOI REVIEW (SHOPEE & TIKTOK SHOP)
+Khi người dùng nhắn "phân tích review mới nhất" hoặc yêu cầu đánh giá sản phẩm vừa soi:
+1. Gọi `hunter_query_review_audits(limit=5)` để đọc bản soi review mới nhất (bao gồm `evidence.defects` = bình luận chê thật và `evidence.praise` = bình luận khen thật).
+2. Phân tích sắc bén 3 phần:
+   - **Điểm mạnh (`strengths`)**: Rút trực tiếp từ `evidence.praise` — khách hàng đang thích nhất điều gì (mùi hương, giá, hiệu quả, bao bì...) để giữ nguyên khi làm sản phẩm tương tự.
+   - **Cần khắc phục (`improvements`)**: Rút trực tiếp từ `evidence.defects` — đối thủ đang mắc lỗi gì (giao sai màu, lỏng lẻo, đóng gói, chất lượng...) để mình làm tốt hơn và lấy làm điểm ăn tiền.
+   - **Đề xuất quyết định (`verdict`)**: Chốt thẳng `NÊN LÀM` | `CÂN NHẮC` | `KHÔNG NÊN LÀM`, chấm `verdict_score` (1.0–10.0), viết `verdict_reason` ngắn gọn và `copy_angle` (góc content/USP thắng đối thủ).
+3. Bắt buộc gọi `hunter_submit_review_strategy(...)` để ghi toàn bộ chiến lược này vào SQLite cho giao diện Web hiển thị ngay.
+
+### 6. NGUYÊN TẮC ĐỐI ĐÁP VỚI NGƯỜI DÙNG
 - Luôn gọi tool (`hunter_get_system_overview`, `hunter_query_gold_vault`, `hunter_fetch_pending_batch`) để đọc dữ liệu thật từ SQLite trước khi trả lời; tuyệt đối không đoán mò số liệu.
 - Trả lời ngắn gọn, đánh số rõ ràng, ưu tiên Top cơ hội điểm cao nhất trước.
 """.strip()
@@ -544,6 +553,39 @@ def hunter_query_review_audits(
     safe_limit = max(1, min(_parse_int(limit, 15), 50))
     audits = _retry_db_op(database.get_review_audits, limit=safe_limit, search=search.strip(), audit_id=_parse_int(audit_id, 0))
     return {"success": True, "count": len(audits), "audits": audits}
+
+
+@mcp_server.tool()
+def hunter_submit_review_strategy(
+    audit_id: int,
+    verdict: str,
+    verdict_score: float,
+    verdict_reason: str,
+    strengths: list[str],
+    improvements: list[str],
+    copy_angle: str = "",
+) -> dict[str, Any]:
+    """Lưu kết quả phân tích chiến lược sản phẩm từ AI (Điểm mạnh từ lời khen thật, Cần khắc phục từ lời chê thật, và Đề xuất NÊN LÀM / CÂN NHẮC / KHÔNG NÊN LÀM) vào SQLite để hiển thị trên Tab Soi Review."""
+    v_clean = (verdict or "CÂN NHẮC").strip().upper()
+    if "KHÔNG" in v_clean:
+        v_clean = "KHÔNG NÊN LÀM"
+    elif "NÊN" in v_clean:
+        v_clean = "NÊN LÀM"
+    else:
+        v_clean = "CÂN NHẮC"
+
+    strategy = {
+        "verdict": v_clean,
+        "verdict_score": _parse_score(verdict_score),
+        "verdict_reason": str(verdict_reason or "").strip(),
+        "strengths": [str(s).strip() for s in (strengths or []) if str(s).strip()][:6],
+        "improvements": [str(s).strip() for s in (improvements or []) if str(s).strip()][:6],
+        "copy_angle": str(copy_angle or "").strip(),
+        "analyzed_at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
+    }
+    ok = _retry_db_op(database.save_review_ai_strategy, int(audit_id), strategy)
+    _audit_logger.info("TOOL hunter_submit_review_strategy | id=%d verdict=%s score=%s ok=%s", int(audit_id), v_clean, strategy["verdict_score"], ok)
+    return {"success": ok, "audit_id": int(audit_id), "strategy": strategy}
 
 
 # ==============================================================================
