@@ -1,5 +1,5 @@
 """
-Derm Keyword Hunter - Advanced AI-Native MCP Server (MCP 2.0 / Streamable HTTP & Stdio)
+Scraping Tool Keyword - Advanced AI-Native MCP Server (MCP 2.0 / Streamable HTTP & Stdio)
 Cho phép bất kỳ Antigravity IDE / AI Client nào trên mọi máy tính kết nối trực tiếp vào Tool,
 đọc sâu toàn bộ thông số SQLite, thẩm định từ khóa theo nghiệp vụ đào tạo sẵn và kích hoạt cào ngách từ xa.
 Tích hợp đầy đủ 4 cơ chế chống lỗi đa máy: Queue Claim/Lease 10 phút, Tự kế thừa Metadata,
@@ -48,7 +48,7 @@ if not _audit_logger.handlers:
 # TRI THỨC NGHIỆP VỤ ĐÀO TẠO SẴN (EMBEDDED DOMAIN INSTRUCTIONS)
 # ==============================================================================
 DOMAIN_INSTRUCTIONS = """
-Bạn đang kết nối trực tiếp với hệ thống **Derm Keyword Hunter Pro (AI-Native Keyword Intelligence Tool)**.
+Bạn đang kết nối trực tiếp với hệ thống **Scraping Tool Keyword (AI-Native Keyword Intelligence Tool)**.
 Bạn đóng vai trò Chuyên gia Nghiên cứu Từ khóa, Sản phẩm Ngách & Cơ hội Kinh doanh E-commerce / Affiliate / Dịch vụ địa phương tại Việt Nam.
 
 ### 1. KIẾN TRÚC PIPELINE 4 TẦNG CỦA TOOL

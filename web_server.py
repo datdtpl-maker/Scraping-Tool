@@ -44,7 +44,7 @@ async def lifespan(fastapi_app: FastAPI):
         yield
 
 # Khởi tạo FastAPI kèm vòng đời MCP
-app = FastAPI(title="Derm Keyword Hunter - LAN Web & MCP Server", lifespan=lifespan)
+app = FastAPI(title="Scraping Tool Keyword - LAN Web & MCP Server", lifespan=lifespan)
 
 class RPCCall(BaseModel):
     method: str
@@ -69,7 +69,7 @@ def get_lan_ip():
 WEB_POLYFILL = r"""
 <script>
 // ============================================================
-// Derm Keyword Hunter - Web LAN Bridge Adapter
+// Scraping Tool Keyword - Web LAN Bridge Adapter
 // Tự động giả lập window.pywebview.api qua fetch HTTP RPC
 // ============================================================
 if (!window.pywebview) {
@@ -174,7 +174,7 @@ async def health_check():
     lan_ip = get_lan_ip()
     return {
         "status": "ok",
-        "app": "Derm Keyword Hunter",
+        "app": "Scraping Tool Keyword",
         "pc_name": hostname,
         "lan_ip": lan_ip,
         "mcp_endpoint": f"http://{lan_ip}:8080/mcp",
@@ -220,7 +220,7 @@ async def download_mcp_installer(request: Request):
         "chcp 65001 >nul\r\n"
         "title Ket Noi 1-Click Keyword Hunter MCP cho Antigravity\r\n"
         "echo ============================================================\r\n"
-        "echo   KET NOI 1-CLICK: DERM KEYWORD HUNTER MCP SERVER\r\n"
+        "echo   KET NOI 1-CLICK: SCRAPING TOOL KEYWORD MCP SERVER\r\n"
         f"echo   Endpoint: {mcp_url}\r\n"
         "echo ============================================================\r\n"
         "echo.\r\n"
@@ -258,7 +258,7 @@ def run_server(host="0.0.0.0", port=8080):
     lan_ip = get_lan_ip()
     
     print("\n" + "=" * 65)
-    print(" [*] DERM KEYWORD HUNTER - WEB LAN & MCP SERVER DANG HOAT DONG")
+    print(" [*] SCRAPING TOOL KEYWORD - WEB LAN & MCP SERVER DANG HOAT DONG")
     print("=" * 65)
     print(f" - Ten may chu (PC Name): {hostname}")
     print(f" - Dia chi IP mang LAN:  {lan_ip}")

@@ -68,7 +68,7 @@ APP_HTML = r"""<!DOCTYPE html>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Derm Keyword Hunter - Desktop Pro</title>
+    <title>Scraping Tool Keyword - Pro</title>
     <style>
         /* CSS Variables - DARK THEME (Mặc định) */
         :root[data-theme="dark"] {
@@ -1954,7 +1954,7 @@ APP_HTML = r"""<!DOCTYPE html>
             <div class="brand-icon">🌿</div>
             <div>
                 <div class="brand-title">
-                    <span>DERM KEYWORD HUNTER</span>
+                    <span>SCRAPING TOOL KEYWORD</span>
                     <span class="model-badge" style="background: rgba(56, 189, 248, 0.15); color: var(--accent-blue); border: 1px solid rgba(56, 189, 248, 0.35);">Antigravity IDE AI</span>
                 </div>
                 <div class="brand-subtitle">Bộ công cụ đãi vàng từ khóa • SQLite Local Storage</div>
@@ -4177,7 +4177,7 @@ class WebviewAPI:
 
 def main():
     import argparse
-    parser = argparse.ArgumentParser(description="Derm Keyword Hunter - Desktop and Web LAN")
+    parser = argparse.ArgumentParser(description="Scraping Tool Keyword - Desktop and Web LAN")
     parser.add_argument("--web", action="store_true", help="Chay che do Web Server chia se LAN")
     parser.add_argument("--port", type=int, default=8080, help="Cong port (mac dinh 8080)")
     args, _ = parser.parse_known_args()
@@ -4192,7 +4192,7 @@ def main():
     api = WebviewAPI()
 
     window = webview.create_window(
-        title="Derm Keyword Hunter - Desktop Pro (Antigravity IDE AI & SQLite)",
+        title="Scraping Tool Keyword - Pro (Antigravity IDE AI & SQLite)",
         html=APP_HTML,
         width=1240,
         height=830,
