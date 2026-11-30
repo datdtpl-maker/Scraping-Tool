@@ -151,6 +151,31 @@ def init_db():
             "nồi, chiên, không dầu, cơm điện, cao tần, áp suất, nấu chậm, nấu cháo, máy ép, ép chậm, sữa hạt, máy xay, sinh tố, lò vi sóng, lò nướng, bếp từ, bếp hồng ngoại, máy rửa bát, ấm siêu tốc, bình thủy điện, nồi lẩu, lẩu nướng, robot, hút bụi, lau nhà, máy lọc, không khí, lọc nước, hút ẩm, tạo ẩm, hút chân không, bàn ủi, hơi nước, bàn là, máy sấy, quần áo, quạt, tích điện, không cánh, máy sưởi, sưởi dầu, máy sấy tóc, ion âm, cạo râu, bàn chải điện, tăm nước, massage, cổ vai gáy, tiệt trùng, thiết bị gia dụng, đồ gia dụng, gia dụng, điện gia dụng, điện tử, thông minh"
         ))
 
+    # Bảng 4: review_audits - Lưu lịch sử Soi Review Shopee & TikTok Shop (Điểm Tin Cậy 0-100 + Bằng chứng gốc)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS review_audits (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        product_name TEXT NOT NULL,
+        product_url TEXT DEFAULT '',
+        platform TEXT DEFAULT 'Shopee',
+        trust_score INTEGER DEFAULT 0,
+        tier TEXT DEFAULT 'yellow',
+        tier_label TEXT DEFAULT '',
+        total_reviews INTEGER DEFAULT 0,
+        real_defect_count INTEGER DEFAULT 0,
+        severe_count INTEGER DEFAULT 0,
+        shipping_count INTEGER DEFAULT 0,
+        flagged_5star_count INTEGER DEFAULT 0,
+        components_json TEXT DEFAULT '{}',
+        reasons_json TEXT DEFAULT '[]',
+        evidence_json TEXT DEFAULT '{}',
+        applied_caps_json TEXT DEFAULT '[]',
+        ai_notes TEXT DEFAULT '',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_review_audits_created ON review_audits(created_at DESC);")
+
     conn.commit()
     conn.close()
 
@@ -747,3 +772,97 @@ def delete_research_topic(topic_id: str) -> tuple[bool, str]:
     conn.commit()
     conn.close()
     return True, f"Đã xóa thành công chủ đề '{row['name']}'."
+
+
+# ============================================================
+# QUẢN LÝ LỊCH SỬ SOI REVIEW (SHOPEE & TIKTOK SHOP)
+# ============================================================
+def save_review_audit(audit: dict) -> int:
+    """Lưu kết quả Soi Review (Điểm Tin Cậy 0-100 + bằng chứng gốc) vào SQLite."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    stats = audit.get("stats", {}) or {}
+    cursor.execute("""
+        INSERT INTO review_audits (
+            product_name, product_url, platform, trust_score, tier, tier_label,
+            total_reviews, real_defect_count, severe_count, shipping_count, flagged_5star_count,
+            components_json, reasons_json, evidence_json, applied_caps_json, ai_notes
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (
+        audit.get("product_name", "Sản phẩm"),
+        audit.get("product_url", ""),
+        audit.get("platform", "Shopee"),
+        int(audit.get("trust_score", 0)),
+        audit.get("tier", "yellow"),
+        audit.get("tier_label", ""),
+        int(stats.get("total_reviews", 0)),
+        int(stats.get("real_defect_count", 0)),
+        int(stats.get("severe_count", 0)),
+        int(stats.get("shipping_count", 0)),
+        int(stats.get("flagged_5star_count", 0)),
+        json.dumps(audit.get("components", {}), ensure_ascii=False),
+        json.dumps(audit.get("top_reasons", []), ensure_ascii=False),
+        json.dumps(audit.get("evidence", {}), ensure_ascii=False),
+        json.dumps(audit.get("applied_caps", []), ensure_ascii=False),
+        audit.get("ai_notes", ""),
+    ))
+    new_id = cursor.lastrowid
+    conn.commit()
+    conn.close()
+    return int(new_id)
+
+
+def get_review_audits(limit: int = 50, search: str = "", audit_id: int = 0) -> list[dict]:
+    """Lấy danh sách lịch sử Soi Review từ SQLite (mới nhất lên đầu)."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    if audit_id and int(audit_id) > 0:
+        cursor.execute("SELECT * FROM review_audits WHERE id = ? LIMIT 1", (int(audit_id),))
+    elif search and search.strip():
+        like = f"%{search.strip()}%"
+        cursor.execute(
+            "SELECT * FROM review_audits WHERE product_name LIKE ? OR product_url LIKE ? OR platform LIKE ? ORDER BY id DESC LIMIT ?",
+            (like, like, like, int(limit)),
+        )
+    else:
+        cursor.execute("SELECT * FROM review_audits ORDER BY id DESC LIMIT ?", (int(limit),))
+    rows = cursor.fetchall()
+    conn.close()
+
+    results = []
+    for r in rows:
+        d = dict(r)
+        for col, fallback in [
+            ("components_json", {}),
+            ("reasons_json", []),
+            ("evidence_json", {}),
+            ("applied_caps_json", []),
+        ]:
+            try:
+                d[col.replace("_json", "")] = json.loads(d.get(col) or json.dumps(fallback))
+            except Exception:
+                d[col.replace("_json", "")] = fallback
+        results.append(d)
+    return results
+
+
+def update_review_audit_ai_notes(audit_id: int, ai_notes: str) -> bool:
+    """Lưu ghi chú phân tích nỗi đau khách hàng từ Antigravity IDE vào bản Soi Review."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute("UPDATE review_audits SET ai_notes = ? WHERE id = ?", (ai_notes.strip(), int(audit_id)))
+    changed = cursor.rowcount > 0
+    conn.commit()
+    conn.close()
+    return changed
+
+
+def delete_review_audit(audit_id: int) -> bool:
+    """Xóa 1 bản ghi Soi Review theo ID."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute("DELETE FROM review_audits WHERE id = ?", (int(audit_id),))
+    changed = cursor.rowcount > 0
+    conn.commit()
+    conn.close()
+    return changed

@@ -29,6 +29,7 @@ from mcp.server.mcpserver import MCPServer
 import config
 import database
 from pipeline.deep_search_engine import run_deep_keyword_pipeline
+from pipeline.review_auditor import audit_reviews
 
 # Đảm bảo DB & migration cột claimed_at sẵn sàng
 database.init_db()
@@ -500,6 +501,49 @@ def hunter_manage_topics(
         return {"success": ok, "action": "delete", "message": msg}
 
     return {"success": False, "error": f"Action '{act}' không hợp lệ. Chỉ hỗ trợ: list, create, update, delete."}
+
+
+@mcp_server.tool()
+def hunter_audit_reviews(
+    product_name: str,
+    raw_reviews: str,
+    product_url: str = "",
+    is_mall: bool = False,
+    shop_age_months: int = 12,
+) -> dict[str, Any]:
+    """Chạy module Soi Review (Shopee & TikTok Shop): tách lời chê thật 1-3★ (loại trừ lỗi giao hàng), gắn cờ 5★ bất thường (đổi quà, lấy xu, trùng lặp, dồn dập), tính Điểm Tin Cậy 0-100 và lưu vào SQLite `review_audits`."""
+    res = audit_reviews(
+        product_name=product_name,
+        raw_reviews=raw_reviews,
+        product_url=product_url,
+        is_mall=bool(is_mall),
+        shop_age_months=_parse_int(shop_age_months, 12),
+    )
+    if not res.get("success"):
+        return res
+
+    audit_id = _retry_db_op(database.save_review_audit, res)
+    res["audit_id"] = audit_id
+    _audit_logger.info("TOOL hunter_audit_reviews | id=%d product='%s' score=%s", audit_id, product_name, res.get("trust_score"))
+    return res
+
+
+@mcp_server.tool()
+def hunter_query_review_audits(
+    limit: int = 15,
+    search: str = "",
+    audit_id: int = 0,
+    save_ai_notes: str = "",
+) -> dict[str, Any]:
+    """Đọc lịch sử Soi Review (bao gồm điểm tin cậy, các lỗi sản phẩm 1-3★ và trích dẫn bằng chứng gốc) để phân tích nỗi đau khách hàng đối thủ. Có thể truyền `audit_id` + `save_ai_notes` để lưu nhận định AI vào SQLite."""
+    if audit_id and int(audit_id) > 0 and save_ai_notes.strip():
+        ok = _retry_db_op(database.update_review_audit_ai_notes, int(audit_id), save_ai_notes.strip())
+        _audit_logger.info("TOOL hunter_query_review_audits | updated_ai_notes id=%d ok=%s", int(audit_id), ok)
+        return {"success": ok, "audit_id": int(audit_id), "message": "Đã lưu phân tích nỗi đau AI vào bản Soi Review."}
+
+    safe_limit = max(1, min(_parse_int(limit, 15), 50))
+    audits = _retry_db_op(database.get_review_audits, limit=safe_limit, search=search.strip(), audit_id=_parse_int(audit_id, 0))
+    return {"success": True, "count": len(audits), "audits": audits}
 
 
 # ==============================================================================
