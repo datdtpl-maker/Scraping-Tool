@@ -8,7 +8,7 @@ import ssl
 import xml.etree.ElementTree as ET
 import config
 from config import PRODUCT_FORMATS, SKIN_CONCERNS, COMMERCIAL_INTENTS, GEMINI_API_KEY, GEMINI_MODEL, SERPER_API_KEY
-from database import save_raw_keywords
+from database import save_raw_keywords, get_research_topic_by_id
 
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
@@ -129,26 +129,33 @@ def harvest_all_raw_keywords(min_volume: int = 1000, trend_hours: int = 168, max
     print("=" * 60)
     print("🚀 [TẦNG 1 - GOOGLE TRENDS INGESTION]: BẮT ĐẦU THU THẬP TỪ KHÓA THÔ...")
     print(f"📊 [BỘ LỌC VOLUME GOOGLE TRENDS]: Khối lượng tìm kiếm >= {min_volume:,} | Khung giờ: {trend_hours}h")
-    print(f"🏷️ [NGÀNH HÀNG ĐANG CHỌN]: {'Chủ đề 2: Đồ Điện Tử Gia Dụng' if topic_mode == 'topic_2' else 'Chủ đề 1: Da Liễu & Dược Mỹ Phẩm'}")
+    topic_info = get_research_topic_by_id(topic_mode)
+    topic_name = topic_info["name"] if topic_info else ("Đồ Điện Tử Gia Dụng" if topic_mode == "topic_2" else "Da Liễu & Dược Mỹ Phẩm")
+    print(f"🏷️ [NGÀNH HÀNG ĐANG CHỌN]: {topic_name}")
     print("=" * 60)
     
     total_harvested = 0
 
     # 1. Cào từ khóa thực tế từ Google Trends Việt Nam theo Volume đã chọn
     trends_items = fetch_google_trending_vietnam(min_volume=min_volume, hours=trend_hours)
-    trending_queries = []
+    trending_items_to_save = []
+    seen = set()
     for item in trends_items:
-        q = item["query"]
-        vol = item["volume"]
-        trending_queries.append(q)
+        q = item["query"].strip()
+        vol = int(item.get("volume") or min_volume or 1000)
+        if q and q.lower() not in seen:
+            seen.add(q.lower())
+            trending_items_to_save.append({"keyword": q, "search_volume": vol})
         for r in item.get("related", []):
-            if r and r not in trending_queries:
-                trending_queries.append(r)
+            r_clean = r.strip() if r else ""
+            if r_clean and r_clean.lower() not in seen:
+                seen.add(r_clean.lower())
+                trending_items_to_save.append({"keyword": r_clean, "search_volume": max(int(vol * 0.75), min_volume)})
 
-    print(f"[*] Thu được {len(trending_queries)} từ khóa từ luồng Google Trends VN.")
-    if trending_queries:
+    print(f"[*] Thu được {len(trending_items_to_save)} từ khóa từ luồng Google Trends VN.")
+    if trending_items_to_save:
         saved_trends = save_raw_keywords(
-            trending_queries,
+            trending_items_to_save,
             seed_term="Google Trends VN",
             source="google_trends",
             session_id=session_id,
@@ -162,10 +169,17 @@ def harvest_all_raw_keywords(min_volume: int = 1000, trend_hours: int = 168, max
         seed_list = CORE_APPLIANCE_SEEDS
         modifiers = ["loại nào tốt", "giá bao nhiêu", "tiết kiệm điện", "review", "chính hãng", "cho gia đình", "mini", "thông minh"]
         print(f"\n[*] Đang mở rộng các cụm từ hạt giống Đồ Điện Tử Gia Dụng cốt lõi...")
-    else:
+    elif topic_mode == "topic_1":
         seed_list = CORE_DERM_SEEDS
         modifiers = ["giá bao nhiêu", "review", "cho da dầu", "tại nhà", "loại nào tốt", "mua ở đâu", "cho bà bầu", "bác sĩ khuyên dùng"]
         print(f"\n[*] Đang mở rộng các cụm từ hạt giống Da Liễu & Dược Mỹ Phẩm cốt lõi...")
+    else:
+        custom_seeds = [s.strip() for s in (topic_info.get("seed_keywords") if topic_info else "").split(",") if s.strip()]
+        if not custom_seeds:
+            custom_seeds = [topic_name]
+        seed_list = custom_seeds
+        modifiers = ["giá bao nhiêu", "loại nào tốt", "review", "chính hãng", "mua ở đâu", "tại nhà", "tốt nhất", "cho người mới"]
+        print(f"\n[*] Đang mở rộng {len(seed_list)} cụm từ hạt giống chủ đề '{topic_name}' do Admin tạo...")
     
     for idx, seed in enumerate(seed_list[:max_seeds], start=1):
         collected = set()
@@ -183,7 +197,7 @@ def harvest_all_raw_keywords(min_volume: int = 1000, trend_hours: int = 168, max
             seed_term=seed,
             source="google_suggest",
             session_id=session_id,
-            topic=topic or ("Đồ Điện Tử Gia Dụng" if topic_mode == "topic_2" else "Da Liễu & Dược Mỹ Phẩm")
+            topic=topic or topic_name
         )
         total_harvested += saved
         time.sleep(0.08)

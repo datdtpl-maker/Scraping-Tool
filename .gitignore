@@ -45,3 +45,10 @@ Bao_Cao_Xuat/
 Thumbs.db
 Desktop.ini
 .DS_Store
+
+
+# Service Watchdog & Locks
+*.lock
+*.log
+.watchdog.lock
+service_watchdog.log

@@ -1,3 +1,4 @@
+import time
 import sqlite3
 import json
 import csv
@@ -64,6 +65,8 @@ def init_db():
             cursor.execute("ALTER TABLE raw_keywords ADD COLUMN session_id TEXT;")
         if "topic" not in raw_cols:
             cursor.execute("ALTER TABLE raw_keywords ADD COLUMN topic TEXT;")
+        if "search_volume" not in raw_cols:
+            cursor.execute("ALTER TABLE raw_keywords ADD COLUMN search_volume INTEGER DEFAULT 0;")
             
         cursor.execute("PRAGMA table_info(product_opportunities)")
         opp_cols = [c[1] for c in cursor.fetchall()]
@@ -71,6 +74,8 @@ def init_db():
             cursor.execute("ALTER TABLE product_opportunities ADD COLUMN session_id TEXT;")
         if "topic" not in opp_cols:
             cursor.execute("ALTER TABLE product_opportunities ADD COLUMN topic TEXT;")
+        if "search_volume" not in opp_cols:
+            cursor.execute("ALTER TABLE product_opportunities ADD COLUMN search_volume INTEGER DEFAULT 1000;")
     except Exception:
         pass
     
@@ -82,26 +87,98 @@ def init_db():
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_opp_session ON product_opportunities(session_id);")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_opp_keyword ON product_opportunities(keyword);")
     
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS pending_ai_queue (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        keyword TEXT UNIQUE NOT NULL,
+        seed_term TEXT DEFAULT '',
+        search_volume INTEGER DEFAULT 0,
+        serp_snippets TEXT DEFAULT '[]',
+        topic_mode TEXT DEFAULT 'topic_1',
+        topic TEXT DEFAULT '',
+        session_id TEXT DEFAULT '',
+        location_name TEXT DEFAULT '',
+        status TEXT DEFAULT 'pending',
+        claimed_at TIMESTAMP DEFAULT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_pending_status ON pending_ai_queue(status);")
+    # Migration an toàn cho DB cũ chưa có cột claimed_at
+    cursor.execute("PRAGMA table_info(pending_ai_queue);")
+    pending_cols = {row[1] for row in cursor.fetchall()}
+    if "claimed_at" not in pending_cols:
+        cursor.execute("ALTER TABLE pending_ai_queue ADD COLUMN claimed_at TIMESTAMP DEFAULT NULL;")
+
+        # Bảng 3: research_topics - Quản lý danh mục ngành hàng / chủ đề nghiên cứu (Admin có thể Thêm, Sửa, Xóa)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS research_topics (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        description TEXT DEFAULT '',
+        seed_keywords TEXT DEFAULT '',
+        filter_keywords TEXT DEFAULT '',
+        ai_role_prompt TEXT DEFAULT '',
+        is_default INTEGER DEFAULT 0,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+    """)
+
+    # Nạp 2 chủ đề mặc định khóa cứng nếu chưa có
+    cursor.execute("SELECT COUNT(*) FROM research_topics WHERE id = 'topic_1';")
+    if cursor.fetchone()[0] == 0:
+        cursor.execute("""
+            INSERT INTO research_topics (id, name, description, seed_keywords, filter_keywords, is_default)
+            VALUES (?, ?, ?, ?, ?, 1);
+        """, (
+            "topic_1",
+            "Da Liễu & Dược Mỹ Phẩm",
+            "Da cơ thể, Mỹ phẩm, Thuốc da liễu",
+            "viêm nang lông, mụn lưng, thâm mông, thâm nách, rạn da body, da rắn vảy cá, dày sừng nang lông, ngứa da cơ thể, viêm da cơ địa, chàm da, vảy nến, nấm da, hắc lào, lang ben, nứt nẻ gót chân, serum trị mụn lưng, kem trị viêm nang lông, dung dịch peel da body, peel da trị mụn, sữa tắm trị viêm nang lông, kem body urea, serum b5 phục hồi, gel chấm mụn, kem trị rạn da sau sinh, kem làm mờ thâm nách, thuốc bôi viêm nang lông, thuốc trị nấm da, kem bôi vảy nến, thuốc đặc trị chàm, kem phục hồi da không corticoid",
+            "da, body, cơ thể, lưng, mông, nách, bẹn, ngực, bắp tay, nang lông, viêm nang lông, dày sừng, rạn da, vảy cá, da rắn, khô ráp, nứt nẻ, gót chân, cùi chỏ, đầu gối, thâm mông, thâm nách, chàm, eczema, vảy nến, nấm da, hắc lào, lang ben, viêm da, ngứa, mỹ phẩm, dược mỹ phẩm, kem, serum, gel, lotion, dung dịch, peel, tẩy da chết, sữa tắm, tinh chất, chấm mụn, dưỡng trắng, phục hồi, dưỡng ẩm, chống nắng, urea, bha, aha, salicylic, b5, niacinamide, retinol, arbutin, tca, glycolic, thuốc, da liễu, thuốc bôi, thuốc trị, đặc trị, kháng viêm, kháng nấm, kem bôi, tuýp bôi, bác sĩ da liễu, kê đơn, không corticoid"
+        ))
+
+    cursor.execute("SELECT COUNT(*) FROM research_topics WHERE id = 'topic_2';")
+    if cursor.fetchone()[0] == 0:
+        cursor.execute("""
+            INSERT INTO research_topics (id, name, description, seed_keywords, filter_keywords, is_default)
+            VALUES (?, ?, ?, ?, ?, 1);
+        """, (
+            "topic_2",
+            "Đồ Điện Tử Gia Dụng",
+            "Thiết bị gia đình, đồ điện thông minh, nhà bếp",
+            "nồi chiên không dầu, nồi cơm điện cao tần, máy ép chậm, máy làm sữa hạt, máy xay sinh tố đa năng, lò vi sóng có nướng, bếp từ đơn, bếp từ đôi, nồi áp suất điện, nồi nấu chậm, máy rửa bát mini, ấm siêu tốc thủy tinh, nồi lẩu nướng đa năng, máy hút chân không thực phẩm, robot hút bụi lau nhà, máy hút bụi cầm tay, máy lọc không khí bù ẩm, máy hút ẩm gia đình, bàn ủi hơi nước cầm tay, máy sấy quần áo thông minh, quạt tích điện mini, quạt không cánh, máy tạo độ ẩm phun sương, máy sưởi dầu gốm ceramic, máy sấy tóc ion âm, máy cạo râu điện, bàn chải điện sóng âm, máy tăm nước cầm tay, máy massage cổ vai gáy, máy tiệt trùng sấy khô",
+            "nồi, chiên, không dầu, cơm điện, cao tần, áp suất, nấu chậm, nấu cháo, máy ép, ép chậm, sữa hạt, máy xay, sinh tố, lò vi sóng, lò nướng, bếp từ, bếp hồng ngoại, máy rửa bát, ấm siêu tốc, bình thủy điện, nồi lẩu, lẩu nướng, robot, hút bụi, lau nhà, máy lọc, không khí, lọc nước, hút ẩm, tạo ẩm, hút chân không, bàn ủi, hơi nước, bàn là, máy sấy, quần áo, quạt, tích điện, không cánh, máy sưởi, sưởi dầu, máy sấy tóc, ion âm, cạo râu, bàn chải điện, tăm nước, massage, cổ vai gáy, tiệt trùng, thiết bị gia dụng, đồ gia dụng, gia dụng, điện gia dụng, điện tử, thông minh"
+        ))
+
     conn.commit()
     conn.close()
 
-def save_raw_keywords(keyword_list, seed_term="", source="google_suggest", session_id="", topic=""):
-    """Lưu từ khóa thô, nếu từ khóa đã tồn tại thì cập nhật session_id và topic hiện tại."""
+def save_raw_keywords(keyword_list, seed_term="", source="google_suggest", session_id="", topic="", default_volume=0):
+    """Lưu từ khóa thô, nếu từ khóa đã tồn tại thì cập nhật session_id, topic và search_volume nếu có."""
     conn = get_connection()
     cursor = conn.cursor()
     inserted_count = 0
-    for kw in keyword_list:
+    for item in keyword_list:
+        if isinstance(item, dict):
+            kw = item.get("keyword", "")
+            vol = int(item.get("search_volume") or default_volume or 0)
+        else:
+            kw = str(item)
+            vol = int(default_volume or 0)
+
         kw_clean = kw.strip().lower()
         if not kw_clean:
             continue
         try:
             cursor.execute("""
-                INSERT INTO raw_keywords (keyword, seed_term, source, session_id, topic)
-                VALUES (?, ?, ?, ?, ?)
+                INSERT INTO raw_keywords (keyword, seed_term, source, session_id, topic, search_volume)
+                VALUES (?, ?, ?, ?, ?, ?)
                 ON CONFLICT(keyword) DO UPDATE SET
                     session_id = excluded.session_id,
-                    topic = excluded.topic
-            """, (kw_clean, seed_term, source, session_id, topic))
+                    topic = excluded.topic,
+                    search_volume = CASE WHEN excluded.search_volume > 0 THEN excluded.search_volume ELSE raw_keywords.search_volume END
+            """, (kw_clean, seed_term, source, session_id, topic, vol))
             if cursor.rowcount > 0:
                 inserted_count += 1
         except Exception:
@@ -127,7 +204,7 @@ def get_unfiltered_raw_keywords(limit=50, session_id=""):
     
     if session_id:
         cursor.execute("""
-            SELECT r.id, r.keyword, r.seed_term, r.session_id, r.topic 
+            SELECT r.id, r.keyword, r.seed_term, r.session_id, r.topic, COALESCE(r.search_volume, 0) as search_volume
             FROM raw_keywords r
             LEFT JOIN product_opportunities p ON r.keyword = p.keyword AND p.session_id = ?
             WHERE r.is_filtered = 0 AND r.session_id = ? AND (p.id IS NULL OR p.opportunity_score = 0)
@@ -135,7 +212,7 @@ def get_unfiltered_raw_keywords(limit=50, session_id=""):
         """, (session_id, session_id))
     else:
         cursor.execute("""
-            SELECT r.id, r.keyword, r.seed_term, r.session_id, r.topic 
+            SELECT r.id, r.keyword, r.seed_term, r.session_id, r.topic, COALESCE(r.search_volume, 0) as search_volume
             FROM raw_keywords r
             LEFT JOIN product_opportunities p ON r.keyword = p.keyword
             WHERE r.is_filtered = 0 AND p.id IS NULL
@@ -172,6 +249,7 @@ def save_product_opportunity(data: dict):
         return
     conn = get_connection()
     cursor = conn.cursor()
+    vol = int(data.get("search_volume") or 0)
     cursor.execute("""
         INSERT OR REPLACE INTO product_opportunities (
             keyword,
@@ -190,7 +268,7 @@ def save_product_opportunity(data: dict):
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (
         kw,
-        data.get("search_volume", 1000),
+        vol if vol > 0 else 1000,
         data.get("competition_level", "LOW"),
         1 if data.get("is_product_to_sell", True) else 0,
         data.get("entity_name", ""),
@@ -253,7 +331,7 @@ def get_top_opportunities(min_score=6.0, limit=50, session_id=None, search_query
     conn = get_connection()
     cursor = conn.cursor()
     query = """
-        SELECT keyword, entity_name, opportunity_score, search_intent, category, ai_summary, is_product_to_sell, session_id, topic, created_at
+        SELECT keyword, search_volume, entity_name, opportunity_score, search_intent, category, ai_summary, is_product_to_sell, session_id, topic, created_at
         FROM product_opportunities
         WHERE opportunity_score >= ?
     """
@@ -289,6 +367,8 @@ def get_stats(session_id=None):
         total_opportunities = cursor.fetchone()[0]
         cursor.execute("SELECT COUNT(*) FROM product_opportunities WHERE session_id = ? AND is_product_to_sell = 1 AND opportunity_score >= 7.0", (session_id,))
         sweet_spot_count = cursor.fetchone()[0]
+        cursor.execute("SELECT COUNT(*) FROM pending_ai_queue WHERE status = 'pending' AND session_id = ?", (session_id,))
+        pending_ai_count = cursor.fetchone()[0]
     else:
         cursor.execute("SELECT COUNT(*) FROM raw_keywords")
         total_raw = cursor.fetchone()[0]
@@ -298,14 +378,200 @@ def get_stats(session_id=None):
         total_opportunities = cursor.fetchone()[0]
         cursor.execute("SELECT COUNT(*) FROM product_opportunities WHERE is_product_to_sell = 1 AND opportunity_score >= 7.0")
         sweet_spot_count = cursor.fetchone()[0]
+        cursor.execute("SELECT COUNT(*) FROM pending_ai_queue WHERE status = 'pending'")
+        pending_ai_count = cursor.fetchone()[0]
         
     conn.close()
     return {
         "total_raw_keywords": total_raw,
         "filtered_out": filtered_raw,
         "analyzed_opportunities": total_opportunities,
-        "sweet_spot_gems": sweet_spot_count
+        "sweet_spot_gems": sweet_spot_count,
+        "pending_ai_count": pending_ai_count
     }
+
+def enqueue_pending_ai_keyword(data: dict):
+    """Đưa từ khóa + SERP snippets vào hàng đợi để Antigravity IDE phân tích (0đ API Key)."""
+    kw = (data.get("keyword", "") or "").lower().strip()
+    if not kw:
+        return
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute("""
+        INSERT INTO pending_ai_queue (
+            keyword, seed_term, search_volume, serp_snippets,
+            topic_mode, topic, session_id, location_name, status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+        ON CONFLICT(keyword) DO UPDATE SET
+            seed_term = excluded.seed_term,
+            search_volume = CASE WHEN excluded.search_volume > 0 THEN excluded.search_volume ELSE pending_ai_queue.search_volume END,
+            serp_snippets = excluded.serp_snippets,
+            topic_mode = excluded.topic_mode,
+            topic = excluded.topic,
+            session_id = excluded.session_id,
+            location_name = excluded.location_name,
+            status = 'pending',
+            created_at = CURRENT_TIMESTAMP
+    """, (
+        kw,
+        data.get("seed_term", ""),
+        int(data.get("search_volume") or 0),
+        json.dumps(data.get("serp_snippets", []), ensure_ascii=False),
+        data.get("topic_mode", "topic_1"),
+        data.get("topic", ""),
+        data.get("session_id", ""),
+        data.get("location_name", "")
+    ))
+    conn.commit()
+    conn.close()
+
+def get_pending_ai_queue(limit: int = 50, session_id: str = "") -> list[dict]:
+    """Lấy danh sách từ khóa đang chờ Antigravity phân tích."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    if session_id and session_id != "all":
+        cursor.execute("""
+            SELECT id, keyword, seed_term, search_volume, serp_snippets, topic_mode, topic, session_id, location_name, created_at
+            FROM pending_ai_queue
+            WHERE status = 'pending' AND session_id = ?
+            ORDER BY id ASC LIMIT ?
+        """, (session_id, limit))
+    else:
+        cursor.execute("""
+            SELECT id, keyword, seed_term, search_volume, serp_snippets, topic_mode, topic, session_id, location_name, created_at
+            FROM pending_ai_queue
+            WHERE status = 'pending'
+            ORDER BY id ASC LIMIT ?
+        """, (limit,))
+    rows = cursor.fetchall()
+    conn.close()
+    res = []
+    for r in rows:
+        d = dict(r)
+        try:
+            d["serp_snippets"] = json.loads(d.get("serp_snippets") or "[]")
+        except Exception:
+            d["serp_snippets"] = []
+        res.append(d)
+    return res
+
+def mark_pending_ai_done(keyword: str):
+    """Đánh dấu từ khóa đã được Antigravity phân tích xong."""
+    kw = (keyword or "").lower().strip()
+    if not kw:
+        return
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute("UPDATE pending_ai_queue SET status = 'done', claimed_at = NULL WHERE keyword = ?", (kw,))
+    conn.commit()
+    conn.close()
+
+def get_pending_ai_count() -> int:
+    conn = get_connection()
+    cursor = conn.cursor()
+    try:
+        cursor.execute("SELECT COUNT(*) FROM pending_ai_queue WHERE status = 'pending'")
+        cnt = cursor.fetchone()[0]
+    except Exception:
+        cnt = 0
+    conn.close()
+    return cnt
+
+def claim_pending_ai_batch(limit: int = 20, session_id: str = "", lease_minutes: int = 10) -> list[dict]:
+    """Cấp phát độc quyền 1 batch từ khóa cho 1 máy Antigravity (chống trùng việc giữa nhiều máy).
+    Tự động nhả các mục bị kẹt ở trạng thái 'processing' quá `lease_minutes` phút về lại 'pending'."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    try:
+        conn.execute("BEGIN IMMEDIATE;")
+        # 1. Tự động giải phóng các tác vụ quá hạn (máy trạm rớt mạng giữa chừng)
+        cursor.execute(
+            """
+            UPDATE pending_ai_queue
+            SET status = 'pending', claimed_at = NULL
+            WHERE status = 'processing'
+              AND claimed_at IS NOT NULL
+              AND datetime(claimed_at) <= datetime('now', ?)
+            """,
+            (f"-{int(lease_minutes)} minutes",),
+        )
+
+        # 2. Lấy batch pending mới nhất
+        if session_id and session_id != "all":
+            cursor.execute(
+                """
+                SELECT id, keyword, seed_term, search_volume, serp_snippets, topic_mode, topic, session_id, location_name, created_at
+                FROM pending_ai_queue
+                WHERE status = 'pending' AND session_id = ?
+                ORDER BY id ASC LIMIT ?
+                """,
+                (session_id, int(limit)),
+            )
+        else:
+            cursor.execute(
+                """
+                SELECT id, keyword, seed_term, search_volume, serp_snippets, topic_mode, topic, session_id, location_name, created_at
+                FROM pending_ai_queue
+                WHERE status = 'pending'
+                ORDER BY id ASC LIMIT ?
+                """,
+                (int(limit),),
+            )
+        rows = cursor.fetchall()
+
+        # 3. Đánh dấu 'processing' ngay trong cùng transaction
+        if rows:
+            ids = [r["id"] for r in rows]
+            placeholders = ",".join("?" for _ in ids)
+            cursor.execute(
+                f"UPDATE pending_ai_queue SET status = 'processing', claimed_at = CURRENT_TIMESTAMP WHERE id IN ({placeholders})",
+                ids,
+            )
+
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+    res = []
+    for r in rows:
+        d = dict(r)
+        try:
+            d["serp_snippets"] = json.loads(d.get("serp_snippets") or "[]")
+        except Exception:
+            d["serp_snippets"] = []
+        res.append(d)
+    return res
+
+def get_pending_ai_metadata(keyword: str) -> dict | None:
+    """Tra ngược metadata gốc (topic, session_id, search_volume, serp_snippets) từ pending_ai_queue
+    để tự động kế thừa khi AI gửi thiếu trường."""
+    kw = (keyword or "").lower().strip()
+    if not kw:
+        return None
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        """
+        SELECT keyword, seed_term, search_volume, serp_snippets, topic_mode, topic, session_id, location_name
+        FROM pending_ai_queue
+        WHERE keyword = ?
+        LIMIT 1
+        """,
+        (kw,),
+    )
+    row = cursor.fetchone()
+    conn.close()
+    if not row:
+        return None
+    d = dict(row)
+    try:
+        d["serp_snippets"] = json.loads(d.get("serp_snippets") or "[]")
+    except Exception:
+        d["serp_snippets"] = []
+    return d
 
 def export_to_csv(session_id=None, topic_name=None, export_dir=None):
     """Xuất file CSV ra thư mục rõ ràng, trả về đường dẫn tuyệt đối, thư mục và số lượng bản ghi."""
@@ -329,14 +595,14 @@ def export_to_csv(session_id=None, topic_name=None, export_dir=None):
     
     if session_id and session_id != "all":
         cursor.execute("""
-            SELECT keyword, entity_name, opportunity_score, search_intent, category, is_product_to_sell, topic, ai_summary, created_at
+            SELECT keyword, search_volume, entity_name, opportunity_score, search_intent, category, is_product_to_sell, topic, ai_summary, created_at
             FROM product_opportunities
             WHERE session_id = ?
             ORDER BY opportunity_score DESC
         """, (session_id,))
     else:
         cursor.execute("""
-            SELECT keyword, entity_name, opportunity_score, search_intent, category, is_product_to_sell, topic, ai_summary, created_at
+            SELECT keyword, search_volume, entity_name, opportunity_score, search_intent, category, is_product_to_sell, topic, ai_summary, created_at
             FROM product_opportunities
             ORDER BY opportunity_score DESC
         """)
@@ -346,10 +612,11 @@ def export_to_csv(session_id=None, topic_name=None, export_dir=None):
     
     with open(full_path, "w", newline="", encoding="utf-8-sig") as f:
         writer = csv.writer(f)
-        writer.writerow(["Từ Khóa", "Tên Sản Phẩm / Hoạt Chất", "Điểm Cơ Hội (1-10)", "Ý Định Tìm Kiếm", "Danh Mục", "Là Sản Phẩm Bán Được", "Chủ Đề / Đợt Quét", "AI Tóm Tắt Công Dụng", "Ngày Phân Tích"])
+        writer.writerow(["Từ Khóa", "Lượt Tìm Kiếm (Vol)", "Tên Sản Phẩm / Hoạt Chất", "Điểm Cơ Hội (1-10)", "Ý Định Tìm Kiếm", "Danh Mục", "Là Sản Phẩm Bán Được", "Chủ Đề / Đợt Quét", "AI Tóm Tắt Công Dụng", "Ngày Phân Tích"])
         for r in rows:
             writer.writerow([
                 r["keyword"],
+                r["search_volume"] if r["search_volume"] else "",
                 r["entity_name"],
                 r["opportunity_score"],
                 r["search_intent"],
@@ -366,3 +633,117 @@ def export_to_csv(session_id=None, topic_name=None, export_dir=None):
         "filename": filename,
         "count": len(rows)
     }
+
+
+# ============================================================
+# QUẢN LÝ CHỦ ĐỀ NGHIÊN CỨU DYNAMIC (ADMIN TỰ THÊM, SỬA, XÓA)
+# ============================================================
+def get_research_topics() -> list[dict]:
+    """Lấy danh sách tất cả các chủ đề nghiên cứu (chủ đề mới tạo từ IDE/Admin hiện lên đầu để dễ chọn ngay)."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute("""
+        SELECT id, name, description, seed_keywords, filter_keywords, ai_role_prompt, is_default, created_at
+        FROM research_topics
+        ORDER BY is_default ASC, created_at DESC, id DESC
+    """)
+    rows = cursor.fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+def get_research_topic_by_id(topic_id: str) -> dict | None:
+    """Lấy thông tin chi tiết của một chủ đề nghiên cứu theo ID."""
+    if not topic_id:
+        topic_id = "topic_1"
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute("""
+        SELECT id, name, description, seed_keywords, filter_keywords, ai_role_prompt, is_default, created_at
+        FROM research_topics
+        WHERE id = ?
+    """, (topic_id,))
+    row = cursor.fetchone()
+    conn.close()
+    if row:
+        return dict(row)
+    return None
+
+def create_research_topic(name: str, description: str = "", seed_keywords: str = "", filter_keywords: str = "", ai_role_prompt: str = "") -> dict:
+    """Tạo chủ đề nghiên cứu mới do Admin tùy biến (is_default = 0)."""
+    clean_name = name.strip()
+    if not clean_name:
+        raise ValueError("Tên chủ đề không được để trống!")
+    
+    topic_id = f"topic_custom_{int(time.time())}"
+    now_str = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute("""
+        INSERT INTO research_topics (id, name, description, seed_keywords, filter_keywords, ai_role_prompt, is_default, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, 0, ?);
+    """, (topic_id, clean_name, description.strip(), seed_keywords.strip(), filter_keywords.strip(), ai_role_prompt.strip(), now_str))
+    conn.commit()
+    conn.close()
+
+    return {
+        "id": topic_id,
+        "name": clean_name,
+        "description": description.strip(),
+        "seed_keywords": seed_keywords.strip(),
+        "filter_keywords": filter_keywords.strip(),
+        "ai_role_prompt": ai_role_prompt.strip(),
+        "is_default": 0,
+        "created_at": now_str
+    }
+
+def update_research_topic(topic_id: str, name: str, description: str = "", seed_keywords: str = "", filter_keywords: str = "", ai_role_prompt: str = "") -> bool:
+    """Cập nhật thông tin chủ đề nghiên cứu."""
+    clean_name = name.strip()
+    if not clean_name:
+        raise ValueError("Tên chủ đề không được để trống!")
+
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT is_default, name FROM research_topics WHERE id = ?", (topic_id,))
+    row = cursor.fetchone()
+    if not row:
+        conn.close()
+        return False
+
+    if row["is_default"] == 1:
+        # Chủ đề khóa cứng mặc định: giữ nguyên tên hiển thị để bảo toàn hệ thống
+        cursor.execute("""
+            UPDATE research_topics
+            SET description = ?, seed_keywords = ?, filter_keywords = ?, ai_role_prompt = ?
+            WHERE id = ?
+        """, (description.strip(), seed_keywords.strip(), filter_keywords.strip(), ai_role_prompt.strip(), topic_id))
+    else:
+        cursor.execute("""
+            UPDATE research_topics
+            SET name = ?, description = ?, seed_keywords = ?, filter_keywords = ?, ai_role_prompt = ?
+            WHERE id = ?
+        """, (clean_name, description.strip(), seed_keywords.strip(), filter_keywords.strip(), ai_role_prompt.strip(), topic_id))
+
+    conn.commit()
+    conn.close()
+    return True
+
+def delete_research_topic(topic_id: str) -> tuple[bool, str]:
+    """Xóa chủ đề nghiên cứu. Tuyệt đối chặn xóa 2 chủ đề mặc định khóa cứng."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT is_default, name FROM research_topics WHERE id = ?", (topic_id,))
+    row = cursor.fetchone()
+    if not row:
+        conn.close()
+        return False, "Không tìm thấy chủ đề cần xóa!"
+
+    if row["is_default"] == 1:
+        conn.close()
+        return False, f"Chủ đề '{row['name']}' là chủ đề mặc định khóa cứng của hệ thống, không thể xóa!"
+
+    cursor.execute("DELETE FROM research_topics WHERE id = ?;", (topic_id,))
+    conn.commit()
+    conn.close()
+    return True, f"Đã xóa thành công chủ đề '{row['name']}'."

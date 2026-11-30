@@ -1,0 +1,285 @@
+import os
+import sys
+import socket
+import argparse
+from pathlib import Path
+
+# Đảm bảo UTF-8 an toàn cho Windows Terminal / cp1252
+if sys.platform == "win32":
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+        sys.stderr.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
+
+# Thêm thư mục hiện tại vào sys.path
+BASE_DIR = Path(__file__).resolve().parent
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
+
+import uvicorn
+from contextlib import asynccontextmanager
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import HTMLResponse, FileResponse, JSONResponse, PlainTextResponse
+from pydantic import BaseModel
+from typing import List, Any
+
+import config
+from database import init_db
+from app import WebviewAPI, app_logger, APP_HTML
+from mcp_server import mcp_server, create_streamable_http_app
+
+# Khởi tạo DB SQLite
+init_db()
+
+# Khởi tạo API handler duy nhất cho hệ thống
+api = WebviewAPI()
+
+# Khởi tạo MCP Streamable HTTP App (Chuẩn Antigravity / MCP 2025-03-26)
+mcp_http_app = create_streamable_http_app()
+
+@asynccontextmanager
+async def lifespan(fastapi_app: FastAPI):
+    async with mcp_server.session_manager.run():
+        yield
+
+# Khởi tạo FastAPI kèm vòng đời MCP
+app = FastAPI(title="Derm Keyword Hunter - LAN Web & MCP Server", lifespan=lifespan)
+
+class RPCCall(BaseModel):
+    method: str
+    args: List[Any] = []
+
+def get_lan_ip():
+    """Lấy địa chỉ IPv4 LAN của máy hiện tại."""
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        # Không cần kết nối thật, chỉ cần lấy IP routing ra LAN
+        s.connect(("8.8.8.8", 80))
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except Exception:
+        try:
+            return socket.gethostbyname(socket.gethostname())
+        except Exception:
+            return "127.0.0.1"
+
+# Polyfill script tiêm vào đầu trang HTML để trình duyệt LAN gọi API thông suốt
+WEB_POLYFILL = r"""
+<script>
+// ============================================================
+// Derm Keyword Hunter - Web LAN Bridge Adapter
+// Tự động giả lập window.pywebview.api qua fetch HTTP RPC
+// ============================================================
+if (!window.pywebview) {
+    window.pywebview = {
+        api: new Proxy({}, {
+            get: function(target, prop) {
+                return async function(...args) {
+                    try {
+                        const response = await fetch('/api/call', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ method: prop, args: args })
+                        });
+                        const data = await response.json();
+                        if (!data.success && data.error) {
+                            console.error('[Web Bridge Error]', prop, data.error);
+                            throw new Error(data.error);
+                        }
+                        return data.result;
+                    } catch (err) {
+                        console.error('[API Fetch Failed]', prop, err);
+                        throw err;
+                    }
+                };
+            }
+        })
+    };
+
+    // Hàm tải trực tiếp file CSV về máy trạm đang mở trình duyệt
+    window.downloadLatestCsv = function() {
+        if (!latestExportedPath) {
+            alert('Chưa có báo cáo nào được xuất!');
+            return;
+        }
+        const filename = latestExportedPath.replace(/\\/g, '/').split('/').pop();
+        const downloadUrl = '/api/download/' + encodeURIComponent(filename);
+        const a = document.createElement('a');
+        a.href = downloadUrl;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+    };
+
+    // Kích hoạt pywebviewready khi trang web đã tải xong
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => {
+            window.dispatchEvent(new Event('pywebviewready'));
+        });
+    } else {
+        setTimeout(() => {
+            window.dispatchEvent(new Event('pywebviewready'));
+        }, 50);
+    }
+}
+</script>
+"""
+
+# Chuẩn bị HTML giao diện đã được tiêm Polyfill và bổ sung nút tải về cho máy trạm LAN
+MODIFIED_HTML = APP_HTML.replace("<head>", f"<head>\n{WEB_POLYFILL}")
+
+# Bổ sung nút "Tải Về Máy Này" vào modal xuất file
+MODAL_SEARCH = r"""<button class="btn btn-primary" onclick="openExportedFile()">📊 Mở File Excel Ngay</button>"""
+MODAL_REPLACE = r"""<button class="btn btn-secondary" onclick="openExportedFile()">💻 Mở Trên Server</button>
+                <button class="btn btn-primary" onclick="window.downloadLatestCsv()" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);">📥 Tải File Về Máy Này</button>"""
+
+if MODAL_SEARCH in MODIFIED_HTML:
+    MODIFIED_HTML = MODIFIED_HTML.replace(MODAL_SEARCH, MODAL_REPLACE)
+
+@app.get("/", response_class=HTMLResponse)
+async def serve_index():
+    return HTMLResponse(content=MODIFIED_HTML, status_code=200)
+
+@app.post("/api/call")
+async def handle_rpc(call: RPCCall):
+    method_name = call.method
+    if not hasattr(api, method_name):
+        return JSONResponse(status_code=400, content={"success": False, "error": f"Method '{method_name}' not found on backend."})
+    
+    func = getattr(api, method_name)
+    try:
+        if callable(func):
+            result = func(*call.args)
+        else:
+            result = func
+        return {"success": True, "result": result}
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"success": False, "error": str(e)})
+
+@app.get("/api/download/{filename}")
+async def download_csv(filename: str):
+    # Đường dẫn thư mục xuất báo cáo
+    export_dir = Path(config.BASE_DIR) / "Bao_Cao_Xuat"
+    file_path = export_dir / filename
+    if not file_path.exists() or not file_path.is_file():
+        raise HTTPException(status_code=404, detail="File không tồn tại trên hệ thống!")
+    return FileResponse(path=str(file_path), filename=filename, media_type="text/csv")
+
+@app.get("/api/health")
+async def health_check():
+    hostname = socket.gethostname()
+    lan_ip = get_lan_ip()
+    return {
+        "status": "ok",
+        "app": "Derm Keyword Hunter",
+        "pc_name": hostname,
+        "lan_ip": lan_ip,
+        "mcp_endpoint": f"http://{lan_ip}:8080/mcp",
+        "database": getattr(config, "DATABASE_PATH", "product_opportunities.db")
+    }
+
+@app.get("/api/mcp-info")
+async def get_mcp_info(request: Request):
+    lan_ip = get_lan_ip()
+    host_header = request.headers.get("host") or f"{lan_ip}:8080"
+    # Nếu người dùng truy cập từ localhost thì vẫn ưu tiên hiển thị IP LAN để dùng cho máy khác
+    if host_header.startswith("127.0.0.1") or host_header.startswith("localhost"):
+        port_part = host_header.split(":")[1] if ":" in host_header else "8080"
+        mcp_url = f"http://{lan_ip}:{port_part}/mcp"
+    else:
+        mcp_url = f"http://{host_header}/mcp"
+    return {
+        "mcp_url": mcp_url,
+        "server_name": "keyword-hunter",
+        "transport": "streamable-http",
+        "config_snippet": {
+            "mcpServers": {
+                "keyword-hunter": {
+                    "url": mcp_url
+                }
+            }
+        }
+    }
+
+@app.get("/api/download-mcp-installer")
+async def download_mcp_installer(request: Request):
+    """Tạo động file Ket_Noi_Antigravity.bat giúp bất kỳ máy Windows nào kết nối 1-Click vào MCP Server."""
+    lan_ip = get_lan_ip()
+    host_header = request.headers.get("host") or f"{lan_ip}:8080"
+    if host_header.startswith("127.0.0.1") or host_header.startswith("localhost"):
+        port_part = host_header.split(":")[1] if ":" in host_header else "8080"
+        mcp_url = f"http://{lan_ip}:{port_part}/mcp"
+    else:
+        mcp_url = f"http://{host_header}/mcp"
+
+    bat_content = (
+        "@echo off\r\n"
+        "chcp 65001 >nul\r\n"
+        "title Ket Noi 1-Click Keyword Hunter MCP cho Antigravity\r\n"
+        "echo ============================================================\r\n"
+        "echo   KET NOI 1-CLICK: DERM KEYWORD HUNTER MCP SERVER\r\n"
+        f"echo   Endpoint: {mcp_url}\r\n"
+        "echo ============================================================\r\n"
+        "echo.\r\n"
+        "powershell -NoProfile -ExecutionPolicy Bypass -Command \""
+        "$cfgDir = Join-Path $env:USERPROFILE '.gemini\\config'; "
+        "if (!(Test-Path $cfgDir)) { New-Item -ItemType Directory -Path $cfgDir -Force | Out-Null }; "
+        "$cfgFile = Join-Path $cfgDir 'mcp_config.json'; "
+        "if (Test-Path $cfgFile) { "
+        "  try { $json = Get-Content $cfgFile -Raw -Encoding UTF8 | ConvertFrom-Json } catch { $json = [PSCustomObject]@{} } "
+        "} else { $json = [PSCustomObject]@{} }; "
+        "if (-not ($json.PSObject.Properties.Name -contains 'mcpServers') -or $null -eq $json.mcpServers) { "
+        "  $json | Add-Member -NotePropertyName 'mcpServers' -NotePropertyValue ([PSCustomObject]@{}) -Force "
+        "}; "
+        f"$entry = [PSCustomObject]@{{ url = '{mcp_url}' }}; "
+        "$json.mcpServers | Add-Member -NotePropertyName 'keyword-hunter' -NotePropertyValue $entry -Force; "
+        "$json | ConvertTo-Json -Depth 10 | Set-Content -Path $cfgFile -Encoding UTF8; "
+        "Write-Host '[OK] Da luu cau hinh thanh cong vao:' $cfgFile -ForegroundColor Green\"\r\n"
+        "echo.\r\n"
+        "echo [BUOC CUOI]: Khoi dong lai Antigravity (hoac mo cua so chat moi) de bat dau su dung!\r\n"
+        "echo.\r\n"
+        "pause\r\n"
+    )
+
+    return PlainTextResponse(
+        content=bat_content,
+        media_type="application/octet-stream",
+        headers={"Content-Disposition": "attachment; filename=Ket_Noi_Antigravity.bat"},
+    )
+
+# Gắn MCP Streamable HTTP Endpoint (/mcp) vào FastAPI (đặt sau cùng để không che route /api/*)
+app.mount("/", mcp_http_app)
+
+def run_server(host="0.0.0.0", port=8080):
+    hostname = socket.gethostname()
+    lan_ip = get_lan_ip()
+    
+    print("\n" + "=" * 65)
+    print(" [*] DERM KEYWORD HUNTER - WEB LAN & MCP SERVER DANG HOAT DONG")
+    print("=" * 65)
+    print(f" - Ten may chu (PC Name): {hostname}")
+    print(f" - Dia chi IP mang LAN:  {lan_ip}")
+    print(f" - Cong dich vu (Port):  {port}")
+    print("-" * 65)
+    print(" [>] DUONG DAN TRUY CAP TRINH DUYET (CHROME / EDGE / BRAVE):")
+    print(f"   [1] May chu (Local):          http://localhost:{port}")
+    print(f"   [2] May tinh chung mang LAN:  http://{hostname}:{port}")
+    print(f"   [3] IP truc tiep LAN:         http://{lan_ip}:{port}")
+    print("-" * 65)
+    print(" [>] ENDPOINT MCP CHO ANTIGRAVITY (STREAMABLE HTTP 2025-03-26):")
+    print(f"   [MCP] URL ket noi tu moi may: http://{lan_ip}:{port}/mcp")
+    print("=" * 65)
+    print(" Nhan Ctrl + C de dung may chu.\n")
+    
+    uvicorn.run(app, host=host, port=port, log_level="warning")
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Chạy Web Server Scraping-Tool cho mạng LAN")
+    parser.add_argument("--host", type=str, default="0.0.0.0", help="Địa chỉ Host (mặc định 0.0.0.0)")
+    parser.add_argument("--port", type=int, default=8080, help="Cổng port gán cho tool (mặc định 8080)")
+    args = parser.parse_args()
+    
+    run_server(host=args.host, port=args.port)

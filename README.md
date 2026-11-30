@@ -64,3 +64,23 @@ set GEMINI_API_KEY=AIzaSy...
   python main.py --export    # Xuất file CSV
   python main.py --stats     # Xem thống kê database
   ```
+
+
+---
+
+### 4. Chạy Web Server dùng chung qua mạng LAN (Browser Edition)
+
+Hỗ trợ mọi máy tính, laptop, điện thoại chung mạng LAN truy cập qua trình duyệt (Chrome, Edge, Firefox, Cốc Cốc, Safari):
+
+* **Cách 1: Nhấp đúp file chạy nhanh:**
+  - Nhấp đúp chuột vào file: `Chay_Web_LAN.bat`
+* **Cách 2: Chạy qua dòng lệnh:**
+  ```powershell
+  python web_server.py --port 8080
+  ```
+  *(Hoặc `python app.py --web --port 8080`)*
+
+* **Đường dẫn truy cập cho các máy trong mạng LAN:**
+  - Qua tên máy chủ: `http://shopeepc:8080`
+  - Qua địa chỉ IP LAN: `http://192.168.1.67:8080`
+  - Trực tiếp trên máy chủ: `http://localhost:8080`

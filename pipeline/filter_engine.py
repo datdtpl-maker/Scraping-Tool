@@ -4,7 +4,7 @@ import time
 import json
 import config
 from config import BLACKLIST_RETAILERS, PRODUCT_FORMATS, SKIN_CONCERNS, COMMERCIAL_INTENTS, SERPER_API_KEY
-from database import get_connection, mark_keyword_filtered, save_raw_keywords
+from database import get_connection, mark_keyword_filtered, save_raw_keywords, get_research_topic_by_id
 
 # CHỦ ĐỀ 1: DA LIỄU & DƯỢC MỸ PHẨM (Da cơ thể người, Mỹ phẩm, Thuốc da liễu)
 DERM_BODY_TOPICS = [
@@ -47,12 +47,41 @@ def is_blacklisted_brand(keyword: str) -> bool:
             return True
     return False
 
+def is_term_in_keyword(term: str, kw: str) -> bool:
+    """Kiểm tra term có xuất hiện trong keyword với ranh giới từ an toàn (tránh false positive như 'em' trong 'kem')."""
+    term = term.strip().lower()
+    if not term:
+        return False
+    if ' ' in term or len(term) >= 4:
+        return term in kw
+    # Từ ngắn (<= 3 ký tự) kiểm tra ranh giới từ hoặc dấu cách
+    pattern = r'(?:^|[\s,.\-_/])' + re.escape(term) + r'(?:$|[\s,.\-_/])'
+    return bool(re.search(pattern, kw))
+
 def check_topic_relevance(keyword: str, topic_mode: str = "topic_1") -> bool:
     """Kiểm tra từ khóa có liên quan mật thiết đến chủ đề đang chọn hay không."""
     kw = keyword.lower().strip()
     if topic_mode == "topic_2":
-        return any(term in kw for term in APPLIANCE_KEYWORDS)
-    return any(term in kw for term in ALL_DERM_KEYWORDS)
+        return any(is_term_in_keyword(term, kw) for term in APPLIANCE_KEYWORDS)
+    elif topic_mode == "topic_1":
+        return any(is_term_in_keyword(term, kw) for term in ALL_DERM_KEYWORDS)
+    
+    # Chủ đề tùy biến do Admin tạo
+    topic_info = get_research_topic_by_id(topic_mode)
+    if not topic_info:
+        return True
+    
+    filter_terms = [t.strip().lower() for t in (topic_info.get("filter_keywords") or "").split(",") if t.strip()]
+    seed_terms = [t.strip().lower() for t in (topic_info.get("seed_keywords") or "").split(",") if t.strip()]
+    all_terms = set(filter_terms + seed_terms)
+
+    name_words = [w.strip().lower() for w in re.split(r'[\s&,/]+', topic_info.get("name", "")) if len(w.strip()) >= 3]
+    all_terms.update(name_words)
+
+    if not all_terms:
+        return True
+
+    return any(is_term_in_keyword(term, kw) for term in all_terms)
 
 def is_sweet_spot_candidate(keyword: str, topic_mode: str = "topic_1") -> tuple[bool, str]:
     """Kiểm tra điều kiện Sweet Spot theo chủ đề đã chọn."""
@@ -74,16 +103,23 @@ def is_sweet_spot_candidate(keyword: str, topic_mode: str = "topic_1") -> tuple[
         return False, "Chỉ hỏi thông tin chung chung, không có ý định mua sản phẩm"
         
     # 4. Kiểm tra đúng ngành hàng đang chọn
+    # 4. Kiểm tra đúng ngành hàng đang chọn
     if not check_topic_relevance(kw, topic_mode=topic_mode):
         if topic_mode == "topic_2":
             return False, "Không liên quan đến Đồ Điện Tử Gia Dụng"
-        return False, "Không liên quan đến Da Liễu & Dược Mỹ Phẩm"
+        elif topic_mode == "topic_1":
+            return False, "Không liên quan đến Da Liễu & Dược Mỹ Phẩm"
+        else:
+            topic_info = get_research_topic_by_id(topic_mode)
+            t_name = topic_info["name"] if topic_info else topic_mode
+            return False, f"Không liên quan đến ngành hàng {t_name}"
         
     return True, "Passed"
 
 def run_pre_filtering(session_id: str = "", topic_mode: str = "topic_1") -> dict:
     """TẦNG 2: Dùng Serper.dev tìm kiếm, thẩm định chủ đề và lọc từ khóa Sweet Spot."""
-    topic_label = "Chủ đề 2: Đồ Điện Tử Gia Dụng" if topic_mode == "topic_2" else "Chủ đề 1: Da Liễu & Dược Mỹ Phẩm"
+    topic_info = get_research_topic_by_id(topic_mode)
+    topic_label = topic_info["name"] if topic_info else ("Chủ đề 2: Đồ Điện Tử Gia Dụng" if topic_mode == "topic_2" else "Chủ đề 1: Da Liễu & Dược Mỹ Phẩm")
     print("=" * 60)
     print("🔎 [TẦNG 2 - SERPER & PRE-FILTERING]: BẮT ĐẦU LỌC CHỦ ĐỀ & THẨM ĐỊNH TỪ KHÓA...")
     print(f"📌 [TIÊU CHUẨN LỌC NGÀNH HÀNG]: {topic_label}")

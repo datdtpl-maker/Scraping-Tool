@@ -31,7 +31,12 @@ from database import (
     delete_session,
     rename_topic,
     export_to_csv,
-    get_connection
+    get_connection,
+    get_research_topics,
+    get_research_topic_by_id,
+    create_research_topic,
+    update_research_topic,
+    delete_research_topic
 )
 from scrapers.seed_generator import harvest_all_raw_keywords
 from pipeline.filter_engine import run_pre_filtering
@@ -932,9 +937,9 @@ APP_HTML = r"""<!DOCTYPE html>
         .filter-group-left {
             display: flex;
             align-items: center;
-            gap: 14px;
-            flex: 1;
-            min-width: 380px;
+            gap: 12px;
+            flex: 1 1 520px;
+            flex-wrap: wrap;
         }
 
         .topic-filter-box {
@@ -959,8 +964,8 @@ APP_HTML = r"""<!DOCTYPE html>
             font-size: 12.5px;
             font-weight: 600;
             outline: none;
-            min-width: 200px;
-            max-width: 280px;
+            min-width: 190px;
+            max-width: 260px;
             cursor: pointer;
         }
 
@@ -969,7 +974,8 @@ APP_HTML = r"""<!DOCTYPE html>
         }
 
         .search-input {
-            flex: 1;
+            flex: 1 1 200px;
+            min-width: 200px;
             padding: 8px 14px;
             background: var(--bg-input);
             border: 1px solid var(--border);
@@ -983,10 +989,23 @@ APP_HTML = r"""<!DOCTYPE html>
             border-color: var(--primary);
         }
 
+        .score-filter-box {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 12px;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
         .filter-group-right {
             display: flex;
             align-items: center;
-            gap: 10px;
+            gap: 8px;
+            flex-wrap: wrap;
         }
 
         .delete-topic-btn {
@@ -1310,7 +1329,623 @@ APP_HTML = r"""<!DOCTYPE html>
         @keyframes spin {
             to { transform: rotate(360deg); }
         }
-    </style>
+
+        /* ============================================================
+           MOBILE & TABLET RESPONSIVE DESIGN (Tối ưu giao diện điện thoại)
+           ============================================================ */
+                /* ============================================================
+           RESPONSIVE LAYOUT CLASSES (DESKTOP DEFAULT)
+           ============================================================ */
+        .topic-select-panel {
+            margin-bottom: 14px;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 12px 16px;
+            box-sizing: border-box;
+            width: 100%;
+        }
+
+        .topic-panel-label {
+            font-size: 12.5px;
+            font-weight: 800;
+            color: var(--text-main);
+            display: block;
+            margin-bottom: 6px;
+        }
+
+        .topic-panel-desc {
+            font-size: 11.5px;
+            color: var(--text-muted);
+            margin-top: 6px;
+            line-height: 1.4;
+        }
+
+        .form-select-styled {
+            width: 100%;
+            max-width: 100%;
+            box-sizing: border-box;
+            font-weight: 700;
+            font-size: 13.5px;
+            color: var(--primary);
+            background: var(--bg-card);
+            cursor: pointer;
+            text-overflow: ellipsis;
+            overflow: hidden;
+            white-space: nowrap;
+        }
+
+        .trend-params-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1.2fr;
+            gap: 16px;
+            align-items: end;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .trend-params-grid .param-group,
+        .trend-params-grid .param-slider {
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .action-btn-row {
+            display: flex;
+            gap: 12px;
+            margin-top: 18px;
+            align-items: center;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .action-btn-row #btnRunAll {
+            font-size: 14px;
+            padding: 12px 28px;
+            font-weight: 800;
+        }
+
+        .action-hint {
+            font-size: 11.5px;
+            color: var(--text-muted);
+            margin-left: auto;
+        }
+
+        .seed-input-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .seed-input-row input {
+            flex: 1;
+            font-weight: 700;
+            font-size: 13.5px;
+            padding: 10px 14px;
+        }
+
+        .btn-run-deep {
+            padding: 10px 22px;
+            font-weight: 800;
+            font-size: 13px;
+            white-space: nowrap;
+            background: linear-gradient(135deg, #0284c7, #0ea5e9);
+        }
+
+        .deep-params-grid {
+            display: grid;
+            grid-template-columns: 1.2fr 1fr 1fr 1.2fr;
+            gap: 14px;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 12px 14px;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .deep-params-grid .param-group,
+        .deep-params-grid .param-slider {
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        /* ============================================================
+           MOBILE & TABLET RESPONSIVE DESIGN (<= 768px)
+           ============================================================ */
+        @media (max-width: 768px) {
+            *, *::before, *::after {
+                box-sizing: border-box !important;
+            }
+
+            html, body {
+                height: auto !important;
+                min-height: 100vh !important;
+                width: 100% !important;
+                max-width: 100vw !important;
+                overflow-x: hidden !important;
+                overflow-y: auto !important;
+                -webkit-overflow-scrolling: touch;
+            }
+
+            /* 1. Top Navbar */
+            .navbar {
+                height: auto !important;
+                min-height: auto !important;
+                padding: 8px 10px 6px 10px !important;
+                display: flex !important;
+                flex-wrap: wrap !important;
+                justify-content: space-between !important;
+                align-items: center !important;
+                gap: 6px !important;
+                position: sticky !important;
+                top: 0;
+                z-index: 999;
+                box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+                width: 100% !important;
+                box-sizing: border-box !important;
+            }
+
+            .brand-box {
+                order: 1;
+                gap: 8px !important;
+            }
+
+            .brand-icon {
+                width: 30px !important;
+                height: 30px !important;
+                font-size: 15px !important;
+                border-radius: 8px !important;
+            }
+
+            .brand-title {
+                font-size: 13px !important;
+                gap: 4px !important;
+            }
+
+            .model-badge {
+                font-size: 8.5px !important;
+                padding: 1px 5px !important;
+            }
+
+            .brand-subtitle {
+                display: none !important;
+            }
+
+            .nav-right {
+                order: 2;
+                gap: 6px !important;
+            }
+
+            .theme-btn {
+                padding: 4px 8px !important;
+                font-size: 11px !important;
+            }
+
+            .theme-btn span#themeText {
+                display: none !important;
+            }
+
+            .nav-status {
+                font-size: 10px !important;
+                padding: 3px 8px !important;
+                max-width: 140px;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+
+            /* Scrollable Tab Bar */
+            .nav-tabs {
+                order: 3;
+                width: 100% !important;
+                display: flex !important;
+                overflow-x: auto !important;
+                white-space: nowrap !important;
+                padding: 4px 2px !important;
+                gap: 4px !important;
+                border-radius: 10px !important;
+                scrollbar-width: none;
+                -webkit-overflow-scrolling: touch;
+                box-sizing: border-box !important;
+            }
+
+            .nav-tabs::-webkit-scrollbar {
+                display: none;
+            }
+
+            .nav-btn {
+                flex-shrink: 0 !important;
+                padding: 6px 10px !important;
+                font-size: 11px !important;
+                border-radius: 6px !important;
+                gap: 4px !important;
+            }
+
+            /* 2. Content Container */
+            .content-area {
+                height: auto !important;
+                overflow-y: visible !important;
+                padding: 8px 8px 24px 8px !important;
+                width: 100% !important;
+                max-width: 100vw !important;
+                box-sizing: border-box !important;
+            }
+
+            .tab-pane {
+                padding: 0 !important;
+                height: auto !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                box-sizing: border-box !important;
+                display: none;
+            }
+
+            .tab-pane.active {
+                display: block !important;
+            }
+
+            /* 3. Metrics Grid (2x2) */
+            .metrics-grid {
+                grid-template-columns: repeat(2, 1fr) !important;
+                gap: 8px !important;
+                margin-bottom: 10px !important;
+                width: 100% !important;
+                box-sizing: border-box !important;
+            }
+
+            .metric-card {
+                padding: 10px 12px !important;
+                border-radius: 12px !important;
+                box-sizing: border-box !important;
+            }
+
+            .metric-header {
+                font-size: 10px !important;
+            }
+
+            .metric-label {
+                font-size: 10px !important;
+            }
+
+            .metric-value {
+                font-size: 20px !important;
+            }
+
+            /* 4. Tab 1: Google Trending Controls */
+            .prompt-panel,
+            .control-card {
+                padding: 12px 10px !important;
+                border-radius: 12px !important;
+                margin-bottom: 10px !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                box-sizing: border-box !important;
+                overflow: hidden !important;
+            }
+
+            .prompt-title {
+                flex-wrap: wrap !important;
+                gap: 4px !important;
+                font-size: 12.5px !important;
+            }
+
+            .prompt-title span {
+                word-break: break-word !important;
+            }
+
+            .topic-select-panel {
+                padding: 10px 10px !important;
+                margin-bottom: 10px !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                box-sizing: border-box !important;
+            }
+
+            /* FIX: Full width & stretch on mobile */
+            .trend-params-grid,
+            div[style*="grid-template-columns: 1fr 1fr 1.2fr"] {
+                display: flex !important;
+                flex-direction: column !important;
+                align-items: stretch !important;
+                justify-content: flex-start !important;
+                gap: 10px !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                box-sizing: border-box !important;
+            }
+
+            .trend-params-grid .param-group,
+            .trend-params-grid .param-slider,
+            .trend-params-grid .form-group,
+            .trend-params-grid .slider-box,
+            .trend-params-grid > div {
+                width: 100% !important;
+                max-width: 100% !important;
+                align-self: stretch !important;
+                margin: 0 !important;
+                box-sizing: border-box !important;
+            }
+
+            .trend-params-grid .param-slider,
+            .trend-params-grid .slider-box {
+                padding: 10px 12px !important;
+                background: var(--bg-input) !important;
+                border: 1px solid var(--border) !important;
+                border-radius: 8px !important;
+                width: 100% !important;
+                box-sizing: border-box !important;
+            }
+
+            /* FIX: Universal Form Inputs & Selects */
+            .form-input,
+            .form-select-styled,
+            select.form-input,
+            input.form-input,
+            select,
+            input[type="text"] {
+                width: 100% !important;
+                max-width: 100% !important;
+                min-width: 0 !important;
+                box-sizing: border-box !important;
+                font-size: 13px !important;
+                min-height: 44px !important;
+                padding: 8px 12px !important;
+                margin: 0 !important;
+                text-overflow: ellipsis !important;
+                overflow: hidden !important;
+                white-space: nowrap !important;
+            }
+
+            .slider-box input[type="range"] {
+                width: 100% !important;
+                max-width: 100% !important;
+                box-sizing: border-box !important;
+                margin: 8px 0 4px 0 !important;
+            }
+
+            /* FIX: Action Buttons Full Width */
+            .action-btn-row,
+            div[style*="margin-top: 18px; align-items: center;"] {
+                display: flex !important;
+                flex-direction: column !important;
+                align-items: stretch !important;
+                gap: 8px !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                margin-top: 12px !important;
+                box-sizing: border-box !important;
+            }
+
+            .action-btn-row button,
+            .action-btn-row .btn,
+            div[style*="margin-top: 18px; align-items: center;"] button {
+                width: 100% !important;
+                min-height: 48px !important;
+                font-size: 13.5px !important;
+                font-weight: 800 !important;
+                justify-content: center !important;
+                text-align: center !important;
+                padding: 12px 14px !important;
+                box-sizing: border-box !important;
+            }
+
+            .action-hint {
+                font-size: 11px !important;
+                text-align: center !important;
+                margin: 4px 0 0 0 !important;
+                display: block !important;
+                width: 100% !important;
+                line-height: 1.4 !important;
+            }
+
+            /* 5. Tab 2: Deep Search Controls */
+            .seed-input-row,
+            div[style*="display: flex; gap: 10px;"] {
+                display: flex !important;
+                flex-direction: column !important;
+                align-items: stretch !important;
+                gap: 8px !important;
+                width: 100% !important;
+                box-sizing: border-box !important;
+            }
+
+            .seed-input-row input,
+            .seed-input-row button,
+            .btn-run-deep {
+                width: 100% !important;
+                min-height: 46px !important;
+                box-sizing: border-box !important;
+            }
+
+            .deep-params-grid,
+            div[style*="grid-template-columns: 1.2fr 1fr 1fr 1.2fr"] {
+                display: flex !important;
+                flex-direction: column !important;
+                align-items: stretch !important;
+                gap: 10px !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                padding: 10px 10px !important;
+                box-sizing: border-box !important;
+            }
+
+            .deep-params-grid .param-group,
+            .deep-params-grid .param-slider,
+            .deep-params-grid .form-group,
+            .deep-params-grid .slider-box,
+            .deep-params-grid > div {
+                width: 100% !important;
+                max-width: 100% !important;
+                align-self: stretch !important;
+                margin: 0 !important;
+                box-sizing: border-box !important;
+            }
+
+            /* 6. Tab 3: Database & Filters */
+            .filter-row {
+                flex-direction: column !important;
+                align-items: stretch !important;
+                gap: 8px !important;
+                padding: 10px !important;
+                border-radius: 12px !important;
+                width: 100% !important;
+                box-sizing: border-box !important;
+            }
+
+            .filter-group-left,
+            .filter-group-right {
+                flex-direction: column !important;
+                align-items: stretch !important;
+                width: 100% !important;
+                gap: 8px !important;
+                box-sizing: border-box !important;
+            }
+
+            .topic-filter-box {
+                width: 100% !important;
+                box-sizing: border-box !important;
+            }
+
+            .topic-dropdown,
+            .search-input {
+                width: 100% !important;
+                font-size: 13px !important;
+                min-height: 44px !important;
+                box-sizing: border-box !important;
+            }
+
+            .filter-group-right button,
+            .filter-group-left button {
+                width: 100% !important;
+                min-height: 44px !important;
+                justify-content: center !important;
+                box-sizing: border-box !important;
+            }
+
+            .cards-list {
+                gap: 10px !important;
+                width: 100% !important;
+                box-sizing: border-box !important;
+            }
+
+            .opp-card {
+                padding: 12px !important;
+                border-radius: 12px !important;
+                width: 100% !important;
+                box-sizing: border-box !important;
+            }
+
+            .opp-card-header {
+                flex-direction: column !important;
+                align-items: flex-start !important;
+                gap: 6px !important;
+            }
+
+            .opp-title-box {
+                flex-wrap: wrap !important;
+                gap: 6px !important;
+            }
+
+            .opp-badges {
+                flex-wrap: wrap !important;
+                gap: 4px !important;
+            }
+
+            .badge-topic, .badge-tag {
+                font-size: 10px !important;
+                padding: 2px 7px !important;
+            }
+
+            .opp-summary {
+                font-size: 12px !important;
+                line-height: 1.5 !important;
+            }
+
+            /* 7. Tab 4: Settings */
+            .settings-card {
+                padding: 12px 10px !important;
+                border-radius: 12px !important;
+                width: 100% !important;
+                box-sizing: border-box !important;
+            }
+
+            .settings-grid {
+                grid-template-columns: 1fr !important;
+                gap: 10px !important;
+                width: 100% !important;
+                box-sizing: border-box !important;
+            }
+
+            .settings-api-card {
+                padding: 10px !important;
+                width: 100% !important;
+                box-sizing: border-box !important;
+            }
+
+            .input-row {
+                flex-direction: column !important;
+                gap: 8px !important;
+                width: 100% !important;
+                box-sizing: border-box !important;
+            }
+
+            .btn {
+                min-height: 46px !important;
+                font-size: 13.5px !important;
+                padding: 10px 14px !important;
+                width: 100% !important;
+                justify-content: center !important;
+                box-sizing: border-box !important;
+            }
+
+            /* 8. Console Logs */
+            .console-card, .console-container {
+                height: 300px !important;
+                max-height: 42vh !important;
+                border-radius: 12px !important;
+                width: 100% !important;
+                box-sizing: border-box !important;
+            }
+
+            .console-header {
+                padding: 8px 10px !important;
+                flex-wrap: wrap !important;
+                gap: 6px !important;
+            }
+
+            .console-body {
+                padding: 8px 10px !important;
+                font-size: 11.5px !important;
+            }
+
+            /* 9. Modal Windows */
+            .modal-card {
+                width: 95% !important;
+                max-width: 95% !important;
+                padding: 16px 12px !important;
+                border-radius: 14px !important;
+                gap: 12px !important;
+                box-sizing: border-box !important;
+            }
+
+            .modal-actions {
+                flex-direction: column !important;
+                gap: 8px !important;
+                align-items: stretch !important;
+                width: 100% !important;
+            }
+
+            .modal-actions .btn {
+                width: 100% !important;
+            }
+        }
+        </style>
+
 </head>
 <body>
     <!-- Top Navbar -->
@@ -1320,7 +1955,7 @@ APP_HTML = r"""<!DOCTYPE html>
             <div>
                 <div class="brand-title">
                     <span>DERM KEYWORD HUNTER</span>
-                    <span class="model-badge">Gemini 3.8 Flash</span>
+                    <span class="model-badge" style="background: rgba(56, 189, 248, 0.15); color: var(--accent-blue); border: 1px solid rgba(56, 189, 248, 0.35);">Antigravity IDE AI</span>
                 </div>
                 <div class="brand-subtitle">Bộ công cụ đãi vàng từ khóa • SQLite Local Storage</div>
             </div>
@@ -1328,16 +1963,16 @@ APP_HTML = r"""<!DOCTYPE html>
 
         <div class="nav-tabs">
             <button id="nav-btn-dashboard" class="nav-btn active" onclick="switchTab('dashboard')">
-                <span>🔥</span> Google Trending
+                <span class="tab-icon">🔥</span> <span class="tab-label">Trending</span>
             </button>
             <button id="nav-btn-deepsearch" class="nav-btn" onclick="switchTab('deepsearch')">
-                <span>🔎</span> Nghiên Cứu Từ Khóa
+                <span class="tab-icon">🔎</span> <span class="tab-label">Từ Khóa</span>
             </button>
             <button id="nav-btn-database" class="nav-btn" onclick="switchTab('database')">
-                <span>💎</span> Kho Cơ Hội Vàng
+                <span class="tab-icon">💎</span> <span class="tab-label">Kho Vàng</span>
             </button>
             <button id="nav-btn-settings" class="nav-btn" onclick="switchTab('settings')">
-                <span>⚙️</span> Cài Đặt Hệ Thống
+                <span class="tab-icon">⚙️</span> <span class="tab-label">Cài Đặt</span>
             </button>
         </div>
 
@@ -1400,24 +2035,34 @@ APP_HTML = r"""<!DOCTYPE html>
                 </div>
                 
                 <!-- BỘ CHỌN CHỦ ĐỀ NGÀNH HÀNG -->
-                <div style="margin-bottom: 14px; background: var(--bg-input); border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px;">
-                    <label style="font-size: 12.5px; font-weight: 800; color: var(--text-main); display: block; margin-bottom: 6px;">
-                        🎯 CHỌN NGÀNH HÀNG / CHỦ ĐỀ NGHIÊN CỨU:
-                    </label>
-                    <select id="selectTopicMode" class="form-input" style="font-weight: 700; font-size: 13.5px; color: var(--primary); background: var(--bg-card); cursor: pointer;">
-                        <option value="topic_1" selected>🌿 Chủ đề 1: Da Liễu & Dược Mỹ Phẩm (Da cơ thể, Mỹ phẩm, Thuốc da liễu)</option>
-                        <option value="topic_2">⚡ Chủ đề 2: Đồ Điện Tử Gia Dụng (Thiết bị gia đình, đồ điện thông minh, nhà bếp)</option>
+                <div class="topic-select-panel">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; flex-wrap: wrap; gap: 6px;">
+                        <label class="topic-panel-label" style="margin-bottom: 0;">
+                            🎯 CHỌN NGÀNH HÀNG / CHỦ ĐỀ NGHIÊN CỨU:
+                        </label>
+                        <div style="display: flex; gap: 6px; align-items: center;">
+                            <button class="btn btn-secondary" onclick="loadResearchTopics(true)" title="Đồng bộ tức thì chủ đề mới tạo từ Antigravity IDE / MCP" style="font-size: 11.5px; padding: 4px 10px; min-height: 28px; width: auto; gap: 4px; font-weight: 700; color: var(--accent-blue); border-color: rgba(56, 189, 248, 0.4); background: rgba(56, 189, 248, 0.08);">
+                                🔄 Đồng Bộ
+                            </button>
+                            <button class="btn btn-secondary" onclick="openTopicManagerModal()" style="font-size: 11.5px; padding: 4px 10px; min-height: 28px; width: auto; gap: 4px; font-weight: 700; color: var(--primary); border-color: rgba(16, 185, 129, 0.4); background: rgba(16, 185, 129, 0.08);">
+                                ⚙️ Quản Lý Chủ Đề
+                            </button>
+                        </div>
+                    </div>
+                    <select id="selectTopicMode" class="form-input form-select-styled" onchange="onTopicModeChanged()">
+                        <option value="topic_1" selected>🌿 Da Liễu & Dược Mỹ Phẩm</option>
+                        <option value="topic_2">⚡ Đồ Điện Tử Gia Dụng</option>
                     </select>
-                    <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 6px; line-height: 1.4;">
+                    <div id="topicDescText" class="topic-panel-desc">
                         Tầng 1 cào xu hướng Google Trends theo Khối lượng tìm kiếm bạn chọn. Tầng 2 (Serper.dev) sẽ lọc chuẩn xác theo ngành hàng đã chọn và loại bỏ toàn bộ các trend không liên quan.
                     </div>
                 </div>
 
                 <!-- LƯỚI THIẾT LẬP THAM SỐ GOOGLE TRENDS -->
-                <div style="display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 16px; align-items: end;">
-                    <div class="form-group">
+                <div class="trend-params-grid">
+                    <div class="form-group param-group">
                         <label style="font-size: 12px; font-weight: 700;">📊 Khối lượng tìm kiếm tối thiểu (Search Volume):</label>
-                        <select id="selectMinVolume" class="form-input">
+                        <select id="selectMinVolume" class="form-input form-select-styled">
                             <option value="0">Tất cả xu hướng (Volume ≥ 0)</option>
                             <option value="500">≥ 500+ lượt tìm kiếm</option>
                             <option value="1000" selected>≥ 1.000+ lượt tìm kiếm (Khuyên dùng)</option>
@@ -1429,9 +2074,9 @@ APP_HTML = r"""<!DOCTYPE html>
                         </select>
                     </div>
 
-                    <div class="form-group">
+                    <div class="form-group param-group">
                         <label style="font-size: 12px; font-weight: 700;">⏱️ Khung thời gian Google Trends:</label>
-                        <select id="selectTrendHours" class="form-input">
+                        <select id="selectTrendHours" class="form-input form-select-styled">
                             <option value="720">30 ngày qua (1 tháng - Toàn diện nhất)</option>
                             <option value="168" selected>7 ngày qua (Mặc định - 700+ xu hướng)</option>
                             <option value="48">48 giờ qua</option>
@@ -1439,7 +2084,7 @@ APP_HTML = r"""<!DOCTYPE html>
                         </select>
                     </div>
 
-                    <div class="slider-box" style="padding: 10px 14px;">
+                    <div class="slider-box param-slider">
                         <div class="slider-header" style="margin-bottom: 6px;">
                             <span style="font-size: 12px;">Giới hạn phân tích AI (Tầng 3):</span>
                             <b id="valAi" style="font-size: 13px; color: var(--primary);">15 từ khóa</b>
@@ -1449,16 +2094,16 @@ APP_HTML = r"""<!DOCTYPE html>
                 </div>
 
                 <!-- HÀNG NÚT BẤM BẮT ĐẦU -->
-                <div style="display: flex; gap: 12px; margin-top: 18px; align-items: center;">
-                    <button id="btnRunAll" class="btn btn-primary" style="font-size: 14px; padding: 12px 28px; font-weight: 800;" onclick="startFullPipeline()">
+                <div class="action-btn-row">
+                    <button id="btnRunAll" class="btn btn-primary" onclick="startFullPipeline()">
                         <span id="runSpinner" style="display: none;" class="spinner"></span>
                         <span id="runText">🚀 QUÉT GOOGLE TRENDING & CHẠY 4 TẦNG</span>
                     </button>
                     <button class="btn btn-secondary" onclick="exportCsv()">
                         📊 Xuất File CSV
                     </button>
-                    <span style="font-size: 11.5px; color: var(--text-muted); margin-left: auto;">
-                        💡 Không cần gõ Prompt — Hệ thống tự bắt sóng xu hướng & lọc chuẩn ngành Da liễu!
+                    <span class="action-hint">
+                        💡 Không cần gõ Prompt — Tự bắt sóng xu hướng & lọc chuẩn ngành hàng!
                     </span>
                 </div>
             </div>
@@ -1484,7 +2129,7 @@ APP_HTML = r"""<!DOCTYPE html>
                 <div id="consoleBody" class="console-body">
                     <div class="log-phase-banner t3">
                         <span class="phase-tag">SẴN SÀNG</span>
-                        <span class="phase-title">=== HỆ THỐNG ĐÃ SẴN SÀNG • GEMINI 3.8 FLASH ===</span>
+                        <span class="phase-title">=== HỆ THỐNG ĐÃ SẴN SÀNG • ANTIGRAVITY IDE (0Đ API KEY) ===</span>
                     </div>
                     <div class="log-line">
                         <span class="log-time">INFO</span>
@@ -1510,9 +2155,9 @@ APP_HTML = r"""<!DOCTYPE html>
                     <label style="font-size: 12.5px; font-weight: 800; color: var(--text-main); display: block; margin-bottom: 6px;">
                         🎯 NHẬP TỪ KHÓA HẠT GIỐNG CẦN ĐÀO SÂU (SEED KEYWORD):
                     </label>
-                    <div style="display: flex; gap: 10px;">
-                        <input type="text" id="inputDeepKeyword" class="form-input" style="flex: 1; font-weight: 700; font-size: 13.5px; padding: 10px 14px;" placeholder="Ví dụ: peel da, meso mụn phan thiết, trị nám tàn nhang, nồi chiên lock&lock...">
-                        <button id="btnRunDeep" class="btn btn-primary" style="padding: 10px 22px; font-weight: 800; font-size: 13px; white-space: nowrap; background: linear-gradient(135deg, #0284c7, #0ea5e9);" onclick="startDeepSearchPipeline()">
+                    <div class="seed-input-row">
+                        <input type="text" id="inputDeepKeyword" class="form-input" placeholder="Ví dụ: peel da, meso mụn phan thiết, trị nám tàn nhang, nồi chiên lock&lock...">
+                        <button id="btnRunDeep" class="btn btn-primary btn-run-deep" onclick="startDeepSearchPipeline()">
                             <span id="deepRunSpinner" style="display:none;" class="spinner"></span>
                             <span id="deepRunText">🚀 ĐÀO ~100 TỪ KHÓA & PHÂN TÍCH</span>
                         </button>
@@ -1530,7 +2175,7 @@ APP_HTML = r"""<!DOCTYPE html>
                 </div>
 
                 <!-- BỘ LỌC THAM SỐ 4 CỘT -->
-                <div style="display: grid; grid-template-columns: 1.2fr 1fr 1fr 1.2fr; gap: 14px; background: var(--bg-input); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px;">
+                <div class="deep-params-grid">
                     <!-- 1. VỊ TRÍ ĐỊA LÝ -->
                     <div class="form-group">
                         <label style="font-size: 11.5px; font-weight: 700; color: var(--text-main); display: block; margin-bottom: 4px;">📍 Vị trí địa lý (Location / Geo):</label>
@@ -1636,16 +2281,31 @@ APP_HTML = r"""<!DOCTYPE html>
                         </select>
                     </div>
                     <input type="text" id="searchInput" class="search-input" placeholder="🔍 Tìm kiếm sản phẩm, từ khóa..." onkeyup="if(event.key === 'Enter') loadOpportunities()">
+                    <div class="score-filter-box">
+                        <span style="font-size: 12.5px; color: var(--text-muted); white-space: nowrap;">Điểm: <b id="valMinScore" style="color: var(--accent-gold)">≥ 6.0</b></span>
+                        <input type="range" id="sliderScore" min="1" max="9" step="1" value="6" style="width: 90px; cursor: pointer;" oninput="document.getElementById('valMinScore').innerText = '≥ ' + this.value + '.0'; loadOpportunities()">
+                    </div>
                 </div>
                 
                 <div class="filter-group-right">
-                    <span style="font-size: 12.5px; color: var(--text-muted); white-space: nowrap;">Điểm: <b id="valMinScore" style="color: var(--accent-gold)">≥ 6.0</b></span>
-                    <input type="range" id="sliderScore" min="1" max="9" step="1" value="6" style="width: 90px;" oninput="document.getElementById('valMinScore').innerText = '≥ ' + this.value + '.0'; loadOpportunities()">
                     <button class="btn btn-secondary" onclick="loadOpportunities()">🔄 Làm Mới</button>
                     <button class="btn btn-secondary" style="color: var(--primary); border-color: rgba(16, 185, 129, 0.4); font-weight: 700;" onclick="copyAllOpportunitiesText()">📋 Copy Toàn Bộ TXT</button>
                     <button class="btn btn-primary" onclick="exportCsv()">📊 Xuất File Excel/CSV</button>
                     <button class="btn btn-secondary rename-topic-btn" title="Đổi tên chủ đề đang chọn" onclick="renameCurrentTopic()" style="font-weight: 700; color: var(--accent-blue); border-color: rgba(56, 189, 248, 0.4);">✏️ Đổi Tên Chủ Đề</button>
                     <button class="btn btn-secondary delete-topic-btn" title="Xóa đợt quét đang chọn" onclick="deleteCurrentTopic()">🗑️ Xóa Đợt Này</button>
+                </div>
+            </div>
+
+            <div id="pendingQueueBanner" style="display: none; background: linear-gradient(135deg, rgba(56, 189, 248, 0.16), rgba(16, 185, 129, 0.12)); border: 2px solid rgba(56, 189, 248, 0.55); border-radius: 12px; padding: 16px 20px; margin-bottom: 16px; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;">
+                <div style="display: flex; align-items: center; gap: 14px;">
+                    <span style="font-size: 28px;">🤖</span>
+                    <div>
+                        <div style="font-size: 15px; font-weight: 800; color: var(--accent-blue);">Đang có <span id="pendingQueueCount" style="color: var(--accent-gold); font-size: 17px;">0</span> từ khóa chờ Antigravity IDE phân tích (0đ API Key)</div>
+                        <div style="font-size: 13px; color: var(--text-main); margin-top: 4px;">Hãy mở khung chat <b>Antigravity IDE</b> và nhắn: <code style="color: var(--primary); background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.35); padding: 2px 8px; border-radius: 5px; font-weight: 800;">phân tích từ khóa mới</code></div>
+                    </div>
+                </div>
+                <div style="display: flex; gap: 8px;">
+                    <button class="btn btn-primary" style="font-size: 13px; padding: 8px 16px;" onclick="copyAntigravityCommand()">📋 Copy Lệnh Dán Vào Chat IDE</button>
                 </div>
             </div>
 
@@ -1659,15 +2319,15 @@ APP_HTML = r"""<!DOCTYPE html>
             <div class="settings-card">
                 <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 12px;">
                     <div>
-                        <h3 style="color: var(--primary); font-size: 17px; font-weight: 800; margin: 0;">⚙️ CẤU HÌNH PIPELINE & KHÓA API</h3>
-                        <p style="font-size: 12.5px; color: var(--text-muted); margin: 4px 0 0 0;">Tầng 1 chạy tự động 100% miễn phí (Deep Google Suggest Matrix). Khóa API được lưu vĩnh viễn trong User AppData trên máy tính.</p>
+                        <h3 style="color: var(--primary); font-size: 17px; font-weight: 800; margin: 0;">⚙️ CẤU HÌNH PIPELINE & KẾT NỐI</h3>
+                        <p style="font-size: 12.5px; color: var(--text-muted); margin: 4px 0 0 0;">Tầng 1 cào dữ liệu miễn phí 100%, Tầng 2 dùng Serper.dev và Tầng 3 phân tích qua Antigravity IDE (0đ API Key).</p>
                     </div>
                     <span style="font-size: 11.5px; background: rgba(16, 185, 129, 0.12); color: var(--primary); padding: 5px 12px; border-radius: 20px; border: 1px solid rgba(16, 185, 129, 0.3); font-weight: 700;">
                         🛡️ Local Persistent Storage
                     </span>
                 </div>
 
-                <!-- LƯỚI 2 CỘT CÂN ĐỐI CHO SERPER & GEMINI -->
+                <!-- LƯỚI 2 CỘT CÂN ĐỐI CHO SERPER & ANTIGRAVITY IDE -->
                 <div class="settings-grid">
                     <!-- CỘT 1: SERPER.DEV -->
                     <div class="settings-api-card">
@@ -1675,41 +2335,56 @@ APP_HTML = r"""<!DOCTYPE html>
                             <span class="api-card-title" style="color: #9333ea;">🔎 SERPER.DEV API (TẦNG 2)</span>
                             <button id="btnTestSerper" class="btn btn-secondary" style="font-size: 11px; padding: 4px 10px; color: #9333ea; border-color: rgba(147, 51, 234, 0.4);" onclick="testSerperKey()">⚡ Test Serper</button>
                         </div>
-                        <div class="api-card-hint">Trích xuất Top 5 SERP Google thực tế, thẩm định đối thủ thị trường và đào sâu Related Queries. Nếu để trống, Gemini sẽ dùng Google Search Grounding.</div>
+                        <div class="api-card-hint">Trích xuất Top 5 SERP Google thực tế, thẩm định đối thủ thị trường và đào sâu Related Queries phục vụ phân tích chuyên sâu.</div>
                         <div class="form-group">
                             <label style="font-size: 12px;">Serper.dev API Key:</label>
-                            <input type="text" id="inputSerperKey" class="form-input" placeholder="Ví dụ: a63c95bc392ddb9c0c591...">
+                            <input type="text" id="inputSerperKey" class="form-input" placeholder="Nhập Serper.dev API Key của bạn...">
                         </div>
                         <div style="font-size: 11px; color: var(--text-muted); margin-top: auto; padding-top: 10px; border-top: 1px dashed var(--border);">
                             💡 Đăng ký nhận <b>2.500 lượt tìm kiếm miễn phí</b> tại website <a href="https://serper.dev" target="_blank" style="color: var(--primary); text-decoration: none;">serper.dev</a>
                         </div>
                     </div>
 
-                    <!-- CỘT 2: GOOGLE GEMINI AI -->
+                    <!-- CỘT 2: ANTIGRAVITY IDE (0Đ API KEY) -->
                     <div class="settings-api-card">
                         <div class="api-card-header">
-                            <span class="api-card-title" style="color: var(--primary);">🧠 GOOGLE GEMINI AI (TẦNG 3)</span>
-                            <button id="btnTestKey" class="btn btn-secondary" style="font-size: 11px; padding: 4px 10px; color: var(--primary); border-color: rgba(16, 185, 129, 0.4);" onclick="testGeminiKey()">⚡ Test Gemini</button>
+                            <span class="api-card-title" style="color: var(--accent-blue);">🤖 ANTIGRAVITY IDE AI (TẦNG 3)</span>
+                            <span style="font-size: 11px; padding: 3px 10px; border-radius: 20px; background: rgba(16, 185, 129, 0.15); color: var(--primary); font-weight: 700;">0đ API Key</span>
                         </div>
-                        <div class="api-card-hint">Mô hình AI bóc tách công thức hoạt chất, góc USP, phân tích đối thủ và chấm điểm cơ hội thương mại (>= 7.0 điểm).</div>
+                        <div class="api-card-hint">Không cần Gemini API Key! Tool tự gom từ khóa + SERP vào hàng đợi SQLite để bạn gửi sang khung chat Antigravity IDE phân tích trực tiếp.</div>
                         <div class="form-group">
-                            <label style="font-size: 12px;">Google Gemini API Key:</label>
-                            <div class="input-row">
-                                <input type="password" id="inputGeminiKey" class="form-input" placeholder="AIzaSy...">
-                                <button class="btn btn-secondary" onclick="togglePassword('inputGeminiKey')">Hiện</button>
-                            </div>
-                        </div>
-                        <div class="form-group">
-                            <label style="font-size: 12px;">Mô hình AI mặc định (Model):</label>
-                            <select id="selectModel" class="form-input">
-                                <option value="gemini-3.8-flash" selected>Gemini 3.8 Flash (High) - [Mặc định]</option>
-                                <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
-                                <option value="gemini-2.0-flash">Gemini 2.0 Flash</option>
+                            <label style="font-size: 12px; font-weight: 700; color: var(--accent-blue);">Chế độ Phân Tích Tầng 3:</label>
+                            <select id="selectAiMode" class="form-input">
+                                <option value="antigravity_queue" selected>🤖 Hàng đợi Antigravity IDE (0đ API Key - Khuyên dùng)</option>
+                                <option value="heuristic_auto">⚡ Heuristic Tự Động (Chấm điểm nhanh không cần chat)</option>
                             </select>
                         </div>
-                        <div style="font-size: 11px; color: var(--text-muted); margin-top: auto; padding-top: 10px; border-top: 1px dashed var(--border);">
-                            💡 Lấy khóa API miễn phí từ Google AI Studio (<a href="https://aistudio.google.com" target="_blank" style="color: var(--primary); text-decoration: none;">aistudio.google.com</a>)
+                        <div style="background: rgba(56, 189, 248, 0.08); border: 1px dashed rgba(56, 189, 248, 0.35); border-radius: 8px; padding: 10px 12px; font-size: 12px; color: var(--text-main); line-height: 1.5;">
+                            <b>Quy trình 2 bước:</b><br>
+                            1. Bấm quét ở Tab <b>Trending</b> hoặc <b>Từ Khóa</b>.<br>
+                            2. Copy lệnh <code style="color: var(--primary); font-weight: 800;">phân tích từ khóa mới</code> dán vào khung chat Antigravity IDE.
                         </div>
+                    </div>
+                </div>
+
+                <!-- KHỐI MCP ENDPOINT 1-CLICK (KẾT NỐI TỪ MỌI MÁY ANTIGRAVITY) -->
+                <div style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.08), rgba(56, 189, 248, 0.08)); border: 1.5px solid rgba(16, 185, 129, 0.35); border-radius: 12px; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+                    <div style="flex: 1; min-width: 260px;">
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <span style="font-size: 13px; font-weight: 800; color: var(--primary);">🔌 MCP ENDPOINT CAO CẤP (KẾT NỐI MỌI MÁY ANTIGRAVITY)</span>
+                            <span style="font-size: 10.5px; padding: 2px 8px; border-radius: 12px; background: rgba(16, 185, 129, 0.18); color: var(--primary); font-weight: 700;">Streamable HTTP</span>
+                        </div>
+                        <div style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">
+                            Endpoint: <code id="mcpEndpointUrl" style="color: var(--accent-blue); font-weight: 700;">http://192.168.1.67:8080/mcp</code> — Bất kỳ máy nào tải file .bat bấm đúp 1 phát là kết nối ngay (y hệt Notion MCP).
+                        </div>
+                    </div>
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                        <a href="/api/download-mcp-installer" download="Ket_Noi_Antigravity.bat" class="btn btn-primary" style="text-decoration: none; background: linear-gradient(135deg, #10b981 0%, #059669 100%); font-weight: 800;">
+                            ⚡ Tải File 1-Click Kết Nối (.bat)
+                        </a>
+                        <button class="btn btn-secondary" onclick="copyMcpConfigJson()" style="font-weight: 700;">
+                            📋 Copy JSON Cấu Hình
+                        </button>
                     </div>
                 </div>
 
@@ -1725,6 +2400,79 @@ APP_HTML = r"""<!DOCTYPE html>
                         <button class="btn btn-secondary" style="color: var(--danger); border-color: rgba(239, 68, 68, 0.3);" onclick="resetDatabase()">🗑️ Xóa Trắng Toàn Bộ DB</button>
                     </div>
                 </div>
+            </div>
+        </div>
+    </div>
+
+        <!-- MODAL QUẢN LÝ CHỦ ĐỀ & NGÀNH HÀNG -->
+    <div id="modalTopicManager" class="modal-overlay">
+        <div class="modal-card" style="max-width: 680px; max-height: 88vh; overflow-y: auto;">
+            <div class="modal-header">
+                <div class="modal-title">
+                    <span>📁</span>
+                    <span>QUẢN LÝ NGÀNH HÀNG & CHỦ ĐỀ NGHIÊN CỨU</span>
+                </div>
+                <button class="modal-close-btn" onclick="closeTopicManagerModal()">✕</button>
+            </div>
+
+            <!-- Thanh công cụ -->
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+                <span style="font-size: 12.5px; font-weight: 700; color: var(--text-main);">Danh sách chủ đề nghiên cứu:</span>
+                <button class="btn btn-primary" onclick="showNewTopicForm()" style="font-size: 11.5px; padding: 5px 12px; min-height: 32px; width: auto; font-weight: 800;">
+                    ➕ Thêm Chủ Đề Mới
+                </button>
+            </div>
+
+            <!-- Danh sách chủ đề -->
+            <div id="topicListContainer" style="display: flex; flex-direction: column; gap: 8px; max-height: 260px; overflow-y: auto; padding-right: 4px;">
+                <!-- Rendered by JS -->
+            </div>
+
+            <!-- Form Thêm / Chỉnh Sửa Chủ Đề -->
+            <div id="topicFormCard" style="display: none; background: var(--bg-input); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                    <h4 id="topicFormTitle" style="color: var(--primary); font-size: 13.5px; font-weight: 800; margin: 0;">
+                        ➕ Thêm Chủ Đề Mới
+                    </h4>
+                    <button class="btn btn-secondary" onclick="hideTopicForm()" style="font-size: 11px; padding: 2px 8px; min-height: 24px; width: auto;">Đóng</button>
+                </div>
+                <input type="hidden" id="editTopicId" value="">
+                
+                <div class="form-group" style="margin-bottom: 8px;">
+                    <label style="font-size: 12px; font-weight: 700;">Tên Ngành Hàng / Chủ Đề: <span style="color: var(--danger);">*</span></label>
+                    <input type="text" id="inputTopicName" class="form-input" placeholder="Ví dụ: Thời Trang & Phụ Kiện Nữ, Đồ Gia Dụng Nhà Bếp...">
+                </div>
+
+                <div class="form-group" style="margin-bottom: 8px;">
+                    <label style="font-size: 12px; font-weight: 700;">Mô tả ngắn ngành hàng:</label>
+                    <input type="text" id="inputTopicDesc" class="form-input" placeholder="Ví dụ: Quần áo, váy đầm, túi xách, giày dép hot trend...">
+                </div>
+
+                <div class="form-group" style="margin-bottom: 8px;">
+                    <label style="font-size: 12px; font-weight: 700;">
+                        🌱 Từ khóa hạt giống (Seed Keywords - Dùng cho Tầng 1 Google Trends & Matrix):
+                    </label>
+                    <textarea id="inputTopicSeeds" class="form-input" rows="3" style="resize: vertical; font-size: 12px; line-height: 1.4;" placeholder="Nhập từ khóa hạt giống phân tách bằng dấu phẩy. Ví dụ: váy hoa nhí, áo blazer nữ, túi kẹp nách, đầm dạ hội, chân váy xếp ly, giày cao gót..."></textarea>
+                    <span style="font-size: 11px; color: var(--text-muted); line-height: 1.3;">Hệ thống sẽ lấy danh sách này để cào hàng trăm từ khóa phái sinh từ Google Trends VN và Suggest Matrix.</span>
+                </div>
+
+                <div class="form-group" style="margin-bottom: 12px;">
+                    <label style="font-size: 12px; font-weight: 700;">
+                        🎯 Từ khóa nhận diện / Lọc ngành hàng Tầng 2 (Filtering Keywords):
+                    </label>
+                    <textarea id="inputTopicFilterKw" class="form-input" rows="2" style="resize: vertical; font-size: 12px; line-height: 1.4;" placeholder="Ví dụ: váy, áo, đầm, túi, giày, dép, quần, phụ kiện, thời trang... (Nếu để trống hệ thống tự động lọc theo hạt giống)"></textarea>
+                </div>
+
+                <div style="display: flex; gap: 8px; justify-content: flex-end;">
+                    <button class="btn btn-secondary" onclick="hideTopicForm()" style="width: auto; min-height: 34px; padding: 5px 12px;">Hủy</button>
+                    <button id="btnSaveTopic" class="btn btn-primary" onclick="submitTopicForm()" style="width: auto; min-height: 34px; padding: 5px 16px; font-weight: 800;">
+                        💾 Lưu Chủ Đề
+                    </button>
+                </div>
+            </div>
+
+            <div class="modal-actions" style="margin-top: 4px;">
+                <button class="btn btn-secondary" onclick="closeTopicManagerModal()">Đóng Cửa Sổ</button>
             </div>
         </div>
     </div>
@@ -1756,6 +2504,38 @@ APP_HTML = r"""<!DOCTYPE html>
                 <button class="btn btn-secondary" onclick="closeExportModal()">Đóng</button>
                 <button class="btn btn-secondary" onclick="openExportFolder()">📂 Mở Thư Mục</button>
                 <button class="btn btn-primary" onclick="openExportedFile()">📊 Mở File Excel Ngay</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Antigravity Queue Modal (Popup thông báo to & copy lệnh gửi vào Chat IDE) -->
+    <div id="antigravityQueueModal" class="modal-overlay">
+        <div class="modal-card" style="max-width: 540px; border: 2px solid rgba(56, 189, 248, 0.55); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);">
+            <div class="modal-header">
+                <div class="modal-title" style="color: var(--accent-blue); font-size: 18px;">
+                    <span style="font-size: 24px;">🤖</span>
+                    <span>ĐÃ GOM XONG TỪ KHÓA CHỜ PHÂN TÍCH!</span>
+                </div>
+                <button class="modal-close-btn" onclick="closeAntigravityQueueModal()">✕</button>
+            </div>
+            
+            <div style="background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 10px; padding: 14px 16px; margin-bottom: 14px;">
+                <div style="font-size: 14.5px; font-weight: 800; color: var(--text-main);">
+                    📥 Hiện có <span id="modalPendingCount" style="color: var(--accent-gold); font-size: 18px;">0</span> từ khóa + dữ liệu SERP Google sẵn sàng trong hàng đợi!
+                </div>
+                <div style="font-size: 13px; color: var(--text-muted); margin-top: 6px; line-height: 1.5;">
+                    Để phân tích miễn phí (<b>0đ API Key</b>), hãy copy đoạn lệnh bên dưới và dán vào <b>khung chat Antigravity IDE</b>:
+                </div>
+            </div>
+
+            <div style="background: var(--bg-input); border: 2px dashed var(--primary); border-radius: 10px; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px;">
+                <code id="antigravityCmdBox" style="font-size: 16px; font-weight: 800; color: var(--primary); letter-spacing: 0.3px;">phân tích từ khóa mới</code>
+                <button id="btnCopyModalCmd" class="btn btn-primary" style="padding: 8px 16px; font-size: 13px; font-weight: 800; flex-shrink: 0;" onclick="copyAntigravityCommand(true)">📋 Copy Lệnh</button>
+            </div>
+
+            <div class="modal-actions" style="justify-content: space-between;">
+                <button class="btn btn-secondary" onclick="closeAntigravityQueueModal()">Để Sau</button>
+                <button class="btn btn-primary" style="background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%); font-weight: 800;" onclick="copyAntigravityCommand(true); closeAntigravityQueueModal();">✅ Copy Lệnh & Chuyển Qua Chat IDE</button>
             </div>
         </div>
     </div>
@@ -1820,6 +2600,9 @@ APP_HTML = r"""<!DOCTYPE html>
             currentOpportunitiesList.forEach((it, idx) => {
                 text += `[#${idx + 1}] SẢN PHẨM: ${it.entity_name || 'Chưa rõ tên'} (Điểm: ${it.opportunity_score.toFixed(1)}/10)\n`;
                 text += `- Từ khóa: "${it.keyword}"\n`;
+                if (it.search_volume) {
+                    text += `- Lượt tìm kiếm (Vol): ${Number(it.search_volume).toLocaleString('vi-VN')}/tháng\n`;
+                }
                 text += `- Phân loại: ${it.category} | Ý định: ${it.search_intent}\n`;
                 if (it.topic) text += `- Đợt quét: ${it.topic}\n`;
                 text += `- Tóm tắt & Góc USP: ${it.ai_summary}\n`;
@@ -1834,6 +2617,9 @@ APP_HTML = r"""<!DOCTYPE html>
             const it = currentOpportunitiesList[idx];
             let text = `SẢN PHẨM: ${it.entity_name || 'Chưa rõ tên'} (Điểm: ${it.opportunity_score.toFixed(1)}/10)\n`;
             text += `- Từ khóa: "${it.keyword}"\n`;
+            if (it.search_volume) {
+                text += `- Lượt tìm kiếm (Vol): ${Number(it.search_volume).toLocaleString('vi-VN')}/tháng\n`;
+            }
             text += `- Phân loại: ${it.category} | Ý định: ${it.search_intent}\n`;
             text += `- Tóm tắt & Góc USP: ${it.ai_summary}\n`;
 
@@ -2073,6 +2859,18 @@ APP_HTML = r"""<!DOCTYPE html>
                     document.getElementById('mFiltered').innerText = ((res.total_raw_keywords || 0) - (res.filtered_out || 0)).toLocaleString();
                     document.getElementById('mAnalyzed').innerText = (res.analyzed_opportunities || 0).toLocaleString();
                     document.getElementById('mGems').innerText = (res.sweet_spot_gems || 0).toLocaleString();
+
+                    const pendingBanner = document.getElementById('pendingQueueBanner');
+                    const pendingCountEl = document.getElementById('pendingQueueCount');
+                    const pendingCnt = res.pending_ai_count || 0;
+                    if (pendingBanner && pendingCountEl) {
+                        if (pendingCnt > 0) {
+                            pendingCountEl.innerText = pendingCnt;
+                            pendingBanner.style.display = 'flex';
+                        } else {
+                            pendingBanner.style.display = 'none';
+                        }
+                    }
                 }
             } catch (e) {
                 console.error('Error refreshStats:', e);
@@ -2084,19 +2882,22 @@ APP_HTML = r"""<!DOCTYPE html>
                 if (!isApiReady()) return;
                 const cfg = await window.pywebview.api.get_settings();
                 if (cfg) {
-                    document.getElementById('inputGeminiKey').value = cfg.gemini_key || '';
-                    document.getElementById('selectModel').value = cfg.gemini_model || 'gemini-3.8-flash';
-                    document.getElementById('inputSerperKey').value = cfg.serper_key || '';
-                    document.getElementById('dbPathHint').innerText = 'Vị trí SQLite: ' + (cfg.db_path || 'product_opportunities.db');
+                    const serperEl = document.getElementById('inputSerperKey');
+                    if (serperEl) serperEl.value = cfg.serper_key || '';
+                    const aiModeEl = document.getElementById('selectAiMode');
+                    if (aiModeEl) aiModeEl.value = (cfg.ai_mode === 'heuristic_auto') ? 'heuristic_auto' : 'antigravity_queue';
+                    const dbHint = document.getElementById('dbPathHint');
+                    if (dbHint) dbHint.innerText = 'Vị trí SQLite: ' + (cfg.db_path || 'product_opportunities.db');
 
                     const badge = document.getElementById('statusBadge');
                     const txt = document.getElementById('statusText');
-                    if (cfg.gemini_key) {
+                    const mode = cfg.ai_mode || 'antigravity_queue';
+                    if (mode === 'heuristic_auto') {
                         badge.className = 'nav-status';
-                        txt.innerText = 'Gemini 3.8 Flash: Sẵn Sàng';
+                        txt.innerText = 'Heuristic Tự Động (0đ Key)';
                     } else {
-                        badge.className = 'nav-status dry';
-                        txt.innerText = 'Chế độ Dry-Run (Chưa nhập key)';
+                        badge.className = 'nav-status';
+                        txt.innerText = 'Antigravity IDE (0đ Key)';
                     }
                 }
             } catch (e) {
@@ -2123,11 +2924,10 @@ APP_HTML = r"""<!DOCTYPE html>
                     alert('Hệ thống nền chưa kết nối xong với WebView2. Vui lòng bấm thử lại!');
                     return;
                 }
-                const key = document.getElementById('inputGeminiKey').value.trim();
-                const model = document.getElementById('selectModel').value;
                 const serper = document.getElementById('inputSerperKey').value.trim();
+                const aiMode = document.getElementById('selectAiMode') ? document.getElementById('selectAiMode').value : 'antigravity_queue';
 
-                await window.pywebview.api.save_settings(key, model, serper);
+                await window.pywebview.api.save_settings("", "antigravity", serper, aiMode);
                 alert('✅ Đã lưu cấu hình vĩnh viễn vào User AppData thành công!');
                 loadSettings();
             } catch (e) {
@@ -2283,6 +3083,23 @@ APP_HTML = r"""<!DOCTYPE html>
 
                     const card = document.createElement('div');
                     card.className = 'opp-card';
+
+                    // Xử lý hiển thị số Vol chính xác của từ khóa cho tab Kho Vàng (không dùng >= chung chung)
+                    let topicBadge = it.topic || '';
+                    const volNum = parseInt(it.search_volume) || 0;
+                    const volFormatted = volNum > 0 ? volNum.toLocaleString('vi-VN') : '';
+
+                    if (volFormatted) {
+                        if (topicBadge.includes('Vol >=')) {
+                            // Thay thế "Vol >= 500" thành số Vol chính xác "Vol: 24.500"
+                            topicBadge = topicBadge.replace(/Vol\s*>=\s*[\d,.]+/i, `Vol: ${volFormatted}`);
+                        } else if (topicBadge && !topicBadge.includes('Vol:')) {
+                            topicBadge = `${topicBadge} (Vol: ${volFormatted})`;
+                        } else if (!topicBadge) {
+                            topicBadge = `Vol: ${volFormatted}`;
+                        }
+                    }
+
                     card.innerHTML = `
                         <div class="opp-card-header">
                             <div class="opp-title-box">
@@ -2290,7 +3107,7 @@ APP_HTML = r"""<!DOCTYPE html>
                                 <span class="opp-entity-name">${it.entity_name || 'Chưa rõ tên'}</span>
                             </div>
                             <div class="opp-badges" style="display: flex; gap: 6px; align-items: center;">
-                                ${it.topic ? `<span class="badge-topic">🏷️ ${it.topic}</span>` : ''}
+                                ${topicBadge ? `<span class="badge-topic">🏷️ ${topicBadge}</span>` : ''}
                                 <span class="badge-tag">${it.category}</span>
                                 <span class="badge-tag" style="color: var(--accent-blue);">${it.search_intent}</span>
                                 <button class="btn btn-secondary" style="padding: 3px 8px; font-size: 11px; margin-left: 6px;" title="Copy văn bản cơ hội này" onclick="copySingleCardText(${idx})">📋 Copy TXT</button>
@@ -2402,6 +3219,43 @@ APP_HTML = r"""<!DOCTYPE html>
             }, 200);
         }
 
+        function openAntigravityQueueModal(count) {
+            const countEl = document.getElementById('modalPendingCount');
+            if (countEl) countEl.innerText = count || 0;
+            const modal = document.getElementById('antigravityQueueModal');
+            if (modal) modal.classList.add('show');
+        }
+
+        function closeAntigravityQueueModal() {
+            const modal = document.getElementById('antigravityQueueModal');
+            if (modal) modal.classList.remove('show');
+        }
+
+        function copyAntigravityCommand(fromModal = false) {
+            const cmd = 'phân tích từ khóa mới';
+            copyToClipboard(cmd, '✅ Đã copy lệnh "phân tích từ khóa mới"! Hãy dán vào khung chat Antigravity IDE.');
+            if (fromModal) {
+                const btn = document.getElementById('btnCopyModalCmd');
+                if (btn) {
+                    const old = btn.innerText;
+                    btn.innerText = '✅ Đã Copy!';
+                    setTimeout(() => { btn.innerText = old; }, 1800);
+                }
+            }
+        }
+
+        async function checkAndShowQueuePopup(sessionId) {
+            try {
+                if (!isApiReady()) return;
+                const st = await window.pywebview.api.get_stats(sessionId || 'all');
+                if (st && st.pending_ai_count > 0) {
+                    openAntigravityQueueModal(st.pending_ai_count);
+                }
+            } catch (e) {
+                console.error('Queue popup check error:', e);
+            }
+        }
+
         function onPipelineFinished(newSessionId, newTopic) {
             isRunning = false;
             document.getElementById('runSpinner').style.display = 'none';
@@ -2409,14 +3263,15 @@ APP_HTML = r"""<!DOCTYPE html>
             document.getElementById('btnRunAll').disabled = false;
             activeSessionId = newSessionId;
             refreshStats();
+            checkAndShowQueuePopup(newSessionId);
 
             const el = document.getElementById('consoleBody');
             if (el) {
                 el.insertAdjacentHTML('beforeend', `
                     <div class="log-switch-card">
                         <div>
-                            <div style="font-weight: 700; color: var(--primary);">🎯 Đã phân tích xong chủ đề: "${newTopic}"</div>
-                            <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px;">Dữ liệu đã được lưu trữ riêng biệt, không bị lẫn với các từ khóa cũ.</div>
+                            <div style="font-weight: 700; color: var(--primary);">🎯 Đã xử lý xong chủ đề: "${newTopic}"</div>
+                            <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px;">Nếu dùng Antigravity Queue, hãy copy lệnh "phân tích từ khóa mới" dán vào khung chat IDE.</div>
                         </div>
                         <button class="btn btn-primary" onclick="openAndSelectTopic('${newSessionId}')">👉 Mở Kho Cơ Hội Xem Ngay</button>
                     </div>
@@ -2542,7 +3397,7 @@ APP_HTML = r"""<!DOCTYPE html>
                         el.insertAdjacentHTML('beforeend', `
                             <div class="log-phase-banner t3">
                                 <span class="phase-tag">TẦNG 2 & 3</span>
-                                <span class="phase-title">🤖 AI INTELLIGENCE: SERPER AUDIT ĐỐI THỦ & GEMINI 3.8 FLASH BÓC TÁCH CƠ HỘI</span>
+                                <span class="phase-title">🤖 AI INTELLIGENCE: SERPER AUDIT ĐỐI THỦ & PHÂN TÍCH CƠ HỘI</span>
                             </div>
                         `);
                         return;
@@ -2637,6 +3492,7 @@ APP_HTML = r"""<!DOCTYPE html>
             document.getElementById('btnRunDeep').disabled = false;
             activeSessionId = newSessionId;
             refreshStats();
+            checkAndShowQueuePopup(newSessionId);
 
             const el = document.getElementById('deepConsoleBody');
             if (el) {
@@ -2718,12 +3574,278 @@ APP_HTML = r"""<!DOCTYPE html>
 
         let isAppInitialized = false;
 
+        
+        // ============================================================
+        // QUẢN LÝ CHỦ ĐỀ NGHIÊN CỨU DYNAMIC (ADMIN TỰ THÊM/SỬA/XÓA)
+        // ============================================================
+        let currentResearchTopics = [];
+
+        let lastTopicsSignature = '';
+        let knownTopicIds = new Set();
+
+        async function loadResearchTopics(forceSync = false) {
+            try {
+                if (!window.pywebview || !window.pywebview.api || !window.pywebview.api.get_research_topics) {
+                    return;
+                }
+                const topics = await window.pywebview.api.get_research_topics();
+                if (Array.isArray(topics) && topics.length > 0) {
+                    const sig = topics.map(t => `${t.id}|${t.name}|${t.description || ''}`).join(';;');
+                    // Phát hiện chủ đề hoàn toàn mới vừa được IDE/MCP tạo từ xa
+                    const newlyAdded = (knownTopicIds.size > 0)
+                        ? topics.find(t => !knownTopicIds.has(t.id))
+                        : null;
+
+                    if (forceSync || sig !== lastTopicsSignature) {
+                        lastTopicsSignature = sig;
+                        currentResearchTopics = topics;
+                        knownTopicIds = new Set(topics.map(t => t.id));
+                        renderTopicDropdown(newlyAdded ? newlyAdded.id : null);
+                        renderTopicManagerList();
+                    }
+                }
+            } catch (err) {
+                console.error("Lỗi khi tải danh sách chủ đề nghiên cứu:", err);
+            }
+        }
+
+        function renderTopicDropdown(preferredId = null) {
+            const selectEl = document.getElementById('selectTopicMode');
+            if (!selectEl) return;
+            const currentVal = preferredId || selectEl.value;
+
+            selectEl.innerHTML = '';
+            currentResearchTopics.forEach(t => {
+                const opt = document.createElement('option');
+                opt.value = t.id;
+                const icon = t.is_default ? (t.id === 'topic_2' ? '⚡' : '🌿') : '🏷️';
+                opt.textContent = `${icon} ${t.name}`;
+                selectEl.appendChild(opt);
+            });
+
+            if (currentResearchTopics.some(t => t.id === currentVal)) {
+                selectEl.value = currentVal;
+            } else if (currentResearchTopics.length > 0) {
+                selectEl.value = currentResearchTopics[0].id;
+            }
+            onTopicModeChanged();
+        }
+
+        function onTopicModeChanged() {
+            const selectEl = document.getElementById('selectTopicMode');
+            const descEl = document.getElementById('topicDescText');
+            if (!selectEl || !descEl) return;
+            const curTopic = currentResearchTopics.find(t => t.id === selectEl.value);
+            if (curTopic && curTopic.description) {
+                descEl.textContent = `Ngành hàng: ${curTopic.name} — ${curTopic.description}. Tầng 2 (Serper.dev) sẽ lọc chuẩn xác theo ngành hàng này.`;
+            } else {
+                descEl.textContent = 'Tầng 1 cào xu hướng Google Trends theo Khối lượng tìm kiếm bạn chọn. Tầng 2 (Serper.dev) sẽ lọc chuẩn xác theo ngành hàng đã chọn.';
+            }
+        }
+
+        async function openTopicManagerModal() {
+            const modal = document.getElementById('modalTopicManager');
+            if (modal) {
+                modal.classList.add('show');
+                hideTopicForm();
+                await loadResearchTopics(true);
+            }
+        }
+
+        // Tự động đồng bộ chủ đề mới tạo từ Antigravity IDE / MCP mỗi 5 giây và khi quay lại tab
+        setInterval(() => {
+            if (!document.hidden) {
+                loadResearchTopics(false);
+            }
+        }, 5000);
+        window.addEventListener('focus', () => loadResearchTopics(false));
+
+        function closeTopicManagerModal() {
+            const modal = document.getElementById('modalTopicManager');
+            if (modal) {
+                modal.classList.remove('show');
+            }
+        }
+
+        function renderTopicManagerList() {
+            const listEl = document.getElementById('topicListContainer');
+            if (!listEl) return;
+            listEl.innerHTML = '';
+
+            if (currentResearchTopics.length === 0) {
+                listEl.innerHTML = '<div style="font-size: 12px; color: var(--text-muted); text-align: center; padding: 12px;">Đang tải danh sách chủ đề...</div>';
+                return;
+            }
+
+            currentResearchTopics.forEach(t => {
+                const item = document.createElement('div');
+                item.style.cssText = 'background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;';
+
+                const left = document.createElement('div');
+                left.style.cssText = 'display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 200px;';
+
+                const titleRow = document.createElement('div');
+                titleRow.style.cssText = 'display: flex; align-items: center; gap: 8px; flex-wrap: wrap;';
+
+                const nameSpan = document.createElement('span');
+                nameSpan.style.cssText = 'font-weight: 800; font-size: 13px; color: var(--text-main);';
+                nameSpan.textContent = (t.is_default ? (t.id === 'topic_2' ? '⚡ ' : '🌿 ') : '🏷️ ') + t.name;
+                titleRow.appendChild(nameSpan);
+
+                const badge = document.createElement('span');
+                if (t.is_default) {
+                    badge.style.cssText = 'font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 12px; background: rgba(59, 130, 246, 0.15); color: #3b82f6; border: 1px solid rgba(59, 130, 246, 0.3);';
+                    badge.textContent = '🔒 Khóa Cứng (Mặc Định)';
+                } else {
+                    badge.style.cssText = 'font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 12px; background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.3);';
+                    badge.textContent = '✨ Admin Tạo';
+                }
+                titleRow.appendChild(badge);
+                left.appendChild(titleRow);
+
+                if (t.description) {
+                    const descSpan = document.createElement('span');
+                    descSpan.style.cssText = 'font-size: 11.5px; color: var(--text-muted);';
+                    descSpan.textContent = t.description;
+                    left.appendChild(descSpan);
+                }
+
+                const seedCount = (t.seed_keywords || '').split(',').filter(s => s.trim().length > 0).length;
+                const seedInfo = document.createElement('span');
+                seedInfo.style.cssText = 'font-size: 11px; color: var(--primary);';
+                seedInfo.textContent = `🌱 ${seedCount} từ khóa hạt giống (Seeds)`;
+                left.appendChild(seedInfo);
+
+                item.appendChild(left);
+
+                const right = document.createElement('div');
+                right.style.cssText = 'display: flex; gap: 6px; align-items: center;';
+
+                if (t.is_default) {
+                    const lockLabel = document.createElement('span');
+                    lockLabel.style.cssText = 'font-size: 11px; color: var(--text-dim); font-weight: 600;';
+                    lockLabel.textContent = 'Mặc định';
+                    right.appendChild(lockLabel);
+                } else {
+                    const btnEdit = document.createElement('button');
+                    btnEdit.className = 'btn btn-secondary';
+                    btnEdit.style.cssText = 'font-size: 11.5px; padding: 4px 10px; min-height: 28px; width: auto;';
+                    btnEdit.textContent = '✏️ Sửa';
+                    btnEdit.onclick = () => editTopic(t.id);
+                    right.appendChild(btnEdit);
+
+                    const btnDelete = document.createElement('button');
+                    btnDelete.className = 'btn btn-secondary';
+                    btnDelete.style.cssText = 'font-size: 11.5px; padding: 4px 10px; min-height: 28px; width: auto; color: var(--danger); border-color: rgba(239, 68, 68, 0.3);';
+                    btnDelete.textContent = '🗑️ Xóa';
+                    btnDelete.onclick = () => deleteTopic(t.id, t.name);
+                    right.appendChild(btnDelete);
+                }
+
+                item.appendChild(right);
+                listEl.appendChild(item);
+            });
+        }
+
+        function showNewTopicForm() {
+            document.getElementById('editTopicId').value = '';
+            document.getElementById('inputTopicName').value = '';
+            document.getElementById('inputTopicDesc').value = '';
+            document.getElementById('inputTopicSeeds').value = '';
+            document.getElementById('inputTopicFilterKw').value = '';
+            document.getElementById('topicFormTitle').textContent = '➕ Thêm Chủ Đề Nghiên Cứu Mới';
+            document.getElementById('btnSaveTopic').textContent = '💾 Lưu Chủ Đề';
+            document.getElementById('topicFormCard').style.display = 'block';
+            document.getElementById('inputTopicName').focus();
+        }
+
+        function hideTopicForm() {
+            document.getElementById('topicFormCard').style.display = 'none';
+        }
+
+        function editTopic(topicId) {
+            const topic = currentResearchTopics.find(t => t.id === topicId);
+            if (!topic) return;
+
+            document.getElementById('editTopicId').value = topic.id;
+            document.getElementById('inputTopicName').value = topic.name;
+            document.getElementById('inputTopicDesc').value = topic.description || '';
+            document.getElementById('inputTopicSeeds').value = topic.seed_keywords || '';
+            document.getElementById('inputTopicFilterKw').value = topic.filter_keywords || '';
+            document.getElementById('topicFormTitle').textContent = `✏️ Chỉnh Sửa Chủ Đề: ${topic.name}`;
+            document.getElementById('btnSaveTopic').textContent = '💾 Cập Nhật';
+            document.getElementById('topicFormCard').style.display = 'block';
+            document.getElementById('inputTopicName').focus();
+        }
+
+        async function submitTopicForm() {
+            const editId = document.getElementById('editTopicId').value.trim();
+            const name = document.getElementById('inputTopicName').value.trim();
+            const desc = document.getElementById('inputTopicDesc').value.trim();
+            const seeds = document.getElementById('inputTopicSeeds').value.trim();
+            const filterKw = document.getElementById('inputTopicFilterKw').value.trim();
+
+            if (!name) {
+                alert('Vui lòng nhập tên ngành hàng / chủ đề!');
+                return;
+            }
+
+            try {
+                if (editId) {
+                    const res = await window.pywebview.api.update_research_topic(editId, name, desc, seeds, filterKw, '');
+                    if (res && res.success) {
+                        hideTopicForm();
+                        await loadResearchTopics();
+                        alert(`Đã cập nhật chủ đề "${name}" thành công!`);
+                    } else {
+                        alert('Lỗi cập nhật: ' + (res ? res.error : 'Không rõ nguyên nhân'));
+                    }
+                } else {
+                    const res = await window.pywebview.api.add_research_topic(name, desc, seeds, filterKw, '');
+                    if (res && res.success) {
+                        hideTopicForm();
+                        await loadResearchTopics();
+                        if (res.topic && res.topic.id) {
+                            const sel = document.getElementById('selectTopicMode');
+                            if (sel) sel.value = res.topic.id;
+                            onTopicModeChanged();
+                        }
+                        alert(`Đã thêm thành công chủ đề "${name}"!`);
+                    } else {
+                        alert('Lỗi thêm chủ đề: ' + (res ? res.error : 'Không rõ nguyên nhân'));
+                    }
+                }
+            } catch (err) {
+                console.error('Lỗi khi gửi form chủ đề:', err);
+                alert('Lỗi kết nối API: ' + err);
+            }
+        }
+
+        async function deleteTopic(topicId, topicName) {
+            if (!confirm(`Bạn có chắc chắn muốn xóa chủ đề "${topicName}" không?\n(Lưu ý: Không thể hoàn tác)`)) {
+                return;
+            }
+            try {
+                const res = await window.pywebview.api.delete_research_topic(topicId);
+                if (res && res.success) {
+                    await loadResearchTopics();
+                    alert(res.message || `Đã xóa thành công chủ đề "${topicName}"!`);
+                } else {
+                    alert(res.message || 'Không thể xóa chủ đề này.');
+                }
+            } catch (err) {
+                console.error('Lỗi khi xóa chủ đề:', err);
+                alert('Lỗi kết nối API: ' + err);
+            }
+        }
+
         async function initApp() {
             if (isAppInitialized || !isApiReady()) return;
             isAppInitialized = true;
             try {
                 await loadSettings();
                 await refreshStats();
+                await loadResearchTopics();
             } catch (e) {
                 console.error('Lỗi khi nạp dữ liệu ban đầu:', e);
             }
@@ -2749,10 +3871,41 @@ APP_HTML = r"""<!DOCTYPE html>
             }
         }
 
+        let cachedMcpInfo = null;
+        async function loadMcpEndpointInfo() {
+            try {
+                const res = await fetch('/api/mcp-info');
+                if (res.ok) {
+                    cachedMcpInfo = await res.json();
+                    const el = document.getElementById('mcpEndpointUrl');
+                    if (el && cachedMcpInfo.mcp_url) {
+                        el.textContent = cachedMcpInfo.mcp_url;
+                    }
+                }
+            } catch (e) {}
+        }
+
+        async function copyMcpConfigJson() {
+            if (!cachedMcpInfo) await loadMcpEndpointInfo();
+            const url = (cachedMcpInfo && cachedMcpInfo.mcp_url) || (window.location.origin + '/mcp');
+            const snippet = JSON.stringify({
+                mcpServers: {
+                    "keyword-hunter": { url: url }
+                }
+            }, null, 2);
+            try {
+                await navigator.clipboard.writeText(snippet);
+                alert('✅ Đã copy JSON cấu hình MCP!\n\nEndpoint: ' + url);
+            } catch (e) {
+                prompt('Copy đoạn JSON cấu hình MCP bên dưới:', snippet);
+            }
+        }
+
         if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', startApp);
+            document.addEventListener('DOMContentLoaded', () => { startApp(); loadMcpEndpointInfo(); });
         } else {
             startApp();
+            loadMcpEndpointInfo();
         }
     </script>
 </body>
@@ -2765,6 +3918,47 @@ class WebviewAPI:
         self._window = None
         self._is_pipeline_running = False
         self._finished_info = None
+
+    def get_research_topics(self):
+        """Lấy danh sách tất cả các ngành hàng / chủ đề nghiên cứu (chủ đề mặc định khóa cứng xếp trước)."""
+        return get_research_topics()
+
+    def add_research_topic(self, name, description="", seed_keywords="", filter_keywords="", ai_role_prompt=""):
+        """Tạo chủ đề nghiên cứu mới do admin tùy biến."""
+        try:
+            topic = create_research_topic(
+                name=name,
+                description=description,
+                seed_keywords=seed_keywords,
+                filter_keywords=filter_keywords,
+                ai_role_prompt=ai_role_prompt
+            )
+            return {"success": True, "topic": topic}
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+    def update_research_topic(self, topic_id, name, description="", seed_keywords="", filter_keywords="", ai_role_prompt=""):
+        """Cập nhật thông tin chủ đề nghiên cứu."""
+        try:
+            ok = update_research_topic(
+                topic_id=topic_id,
+                name=name,
+                description=description,
+                seed_keywords=seed_keywords,
+                filter_keywords=filter_keywords,
+                ai_role_prompt=ai_role_prompt
+            )
+            return {"success": ok}
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+    def delete_research_topic(self, topic_id):
+        """Xóa chủ đề nghiên cứu (chặn tuyệt đối việc xóa 2 chủ đề khóa cứng)."""
+        try:
+            ok, msg = delete_research_topic(topic_id)
+            return {"success": ok, "message": msg}
+        except Exception as e:
+            return {"success": False, "message": str(e)}
 
     def get_stats(self, session_id="all"):
         return get_stats(session_id=session_id)
@@ -2780,14 +3974,16 @@ class WebviewAPI:
             "gemini_key": getattr(config, "GEMINI_API_KEY", ""),
             "gemini_model": getattr(config, "GEMINI_MODEL", "gemini-3.8-flash"),
             "serper_key": getattr(config, "SERPER_API_KEY", ""),
+            "ai_mode": getattr(config, "AI_ANALYSIS_MODE", "antigravity_queue"),
             "db_path": getattr(config, "DATABASE_PATH", "product_opportunities.db")
         }
 
-    def save_settings(self, gemini_key, gemini_model, serper_key):
+    def save_settings(self, gemini_key, gemini_model, serper_key, ai_mode="antigravity_queue"):
         config.save_env_config(
             gemini_key=gemini_key,
             gemini_model=gemini_model,
-            serper_key=serper_key
+            serper_key=serper_key,
+            ai_mode=ai_mode
         )
         return True
 
@@ -2821,7 +4017,7 @@ class WebviewAPI:
             if "API key not valid" in err_msg:
                 err_msg = "API Key không hợp lệ. Vui lòng kiểm tra lại trên Google AI Studio!"
             elif "RESOURCE_EXHAUSTED" in err_msg:
-                err_msg = "Khóa API đã hết hạn mức (Quota Exceeded). Vui lòng đổi model hoặc thử key khác!"
+                err_msg = "Khóa API đã hết hạn mức chi tiêu (429 RESOURCE_EXHAUSTED - Exceeded monthly spending cap). Vui lòng vào https://ai.studio/spend để tăng hạn mức hoặc tạo API Key mới từ Google AI Studio!"
             return {
                 "success": False,
                 "model": active_model,
@@ -2881,7 +4077,8 @@ class WebviewAPI:
 
     def start_pipeline(self, min_volume=1000, trend_hours=168, ai_limit=15, topic_mode="topic_1"):
         session_id = datetime.datetime.now().strftime("sess_%Y%m%d_%H%M%S")
-        topic_short = "Đồ Điện Tử Gia Dụng" if topic_mode == "topic_2" else "Da Liễu & Dược Mỹ Phẩm"
+        topic_info = get_research_topic_by_id(topic_mode)
+        topic_short = topic_info["name"] if topic_info else ("Đồ Điện Tử Gia Dụng" if topic_mode == "topic_2" else "Da Liễu & Dược Mỹ Phẩm")
         topic = f"{topic_short} (Vol >= {int(min_volume):,} | {trend_hours}h)"
 
         self._is_pipeline_running = True
@@ -2979,12 +4176,23 @@ class WebviewAPI:
         return True
 
 def main():
+    import argparse
+    parser = argparse.ArgumentParser(description="Derm Keyword Hunter - Desktop and Web LAN")
+    parser.add_argument("--web", action="store_true", help="Chay che do Web Server chia se LAN")
+    parser.add_argument("--port", type=int, default=8080, help="Cong port (mac dinh 8080)")
+    args, _ = parser.parse_known_args()
+
     init_db()
+
+    if args.web or "--web" in sys.argv:
+        from web_server import run_server
+        run_server(host="0.0.0.0", port=args.port)
+        return
 
     api = WebviewAPI()
 
     window = webview.create_window(
-        title="Derm Keyword Hunter - Desktop Pro (Gemini 3.8 Flash & SQLite)",
+        title="Derm Keyword Hunter - Desktop Pro (Antigravity IDE AI & SQLite)",
         html=APP_HTML,
         width=1240,
         height=830,

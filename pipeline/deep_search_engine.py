@@ -17,9 +17,11 @@ from database import (
     save_product_opportunity,
     export_to_csv,
     get_unfiltered_raw_keywords,
-    mark_keyword_filtered
+    mark_keyword_filtered,
+    enqueue_pending_ai_keyword
 )
 from pipeline.serp_fetcher import _safe_post, fetch_serp_via_serper
+from pipeline.gemini_analyzer import calculate_realistic_volume
 
 COMMON_PROVINCES = [
     "phan thiết", "phan thiet", "bình thuận", "binh thuan", "lâm đồng", "lam dong", "đà lạt", "da lat",
@@ -471,6 +473,7 @@ def run_deep_keyword_pipeline(
 
     candidates = final_keywords[:ai_limit]
     analyzed_count = 0
+    ai_mode = getattr(config, "AI_ANALYSIS_MODE", "antigravity_queue")
 
     for idx, kw in enumerate(candidates, start=1):
         # Trích xuất Top SERP đối thủ thực tế từ Serper.dev
@@ -482,26 +485,53 @@ def run_deep_keyword_pipeline(
         except Exception:
             pass
 
-        # Phân tích bằng Gemini Flash
-        analysis = analyze_deep_keyword_with_gemini(
-            keyword=kw,
-            seed_term=clean_seed,
-            location_name=location_label,
-            serp_snippets=serp_snippets,
-            api_key=config.GEMINI_API_KEY
-        )
-
-        if analysis:
-            analysis["keyword"] = kw
-            analysis["session_id"] = session_id
-            analysis["topic"] = topic_name
-            save_product_opportunity(analysis)
-            score = analysis.get("opportunity_score", 0.0)
-            is_sell = "✓ THƯƠNG MẠI" if analysis.get("is_product_to_sell") else "✗ THAM KHẢO"
-            print(f"[#{idx}/{len(candidates)}] '{kw}' -> ⭐ {score:.1f}/10 | {is_sell} | {analysis.get('entity_name')}")
+        if ai_mode == "antigravity_queue":
+            enqueue_pending_ai_keyword({
+                "keyword": kw,
+                "seed_term": clean_seed,
+                "search_volume": calculate_realistic_volume(kw, 8.5),
+                "serp_snippets": serp_snippets,
+                "topic_mode": "deep_search",
+                "topic": topic_name,
+                "session_id": session_id,
+                "location_name": location_label
+            })
+            print(f"[#{idx}/{len(candidates)}] 📥 Chờ Antigravity phân tích: '{kw}'")
             analyzed_count += 1
+        else:
+            # Phân tích bằng Gemini Flash hoặc Fallback
+            analysis = analyze_deep_keyword_with_gemini(
+                keyword=kw,
+                seed_term=clean_seed,
+                location_name=location_label,
+                serp_snippets=serp_snippets,
+                api_key=config.GEMINI_API_KEY
+            )
+
+            if analysis:
+                analysis["keyword"] = kw
+                analysis["session_id"] = session_id
+                analysis["topic"] = topic_name
+                save_product_opportunity(analysis)
+                score = analysis.get("opportunity_score", 0.0)
+                is_sell = "✓ THƯƠNG MẠI" if analysis.get("is_product_to_sell") else "✗ THAM KHẢO"
+                print(f"[#{idx}/{len(candidates)}] '{kw}' -> ⭐ {score:.1f}/10 | {is_sell} | {analysis.get('entity_name')}")
+                analyzed_count += 1
 
         time.sleep(0.1)
+
+    if ai_mode == "antigravity_queue":
+        print("\n" + "=" * 65)
+        print(f"✅ ĐÃ XẾP {analyzed_count} TỪ KHÓA VÀO HÀNG ĐỢI ANTIGRAVITY (0Đ API KEY)!")
+        print("👉 BƯỚC TIẾP THEO: Nhắn vào khung chat Antigravity IDE: \"phân tích từ khóa mới\"")
+        print("=" * 65 + "\n")
+        return {
+            "success": True,
+            "session_id": session_id,
+            "topic": topic_name,
+            "raw_count": len(final_keywords),
+            "analyzed_count": analyzed_count
+        }
 
     # =========================================================================
     # TẦNG 4: KẾT XUẤT FILE BÁO CÁO CSV

@@ -36,13 +36,14 @@ DATABASE_PATH = appdata_settings.get("db_path") or os.getenv("DATABASE_PATH", st
 # Gemini API Configuration
 GEMINI_API_KEY = appdata_settings.get("gemini_key") or os.getenv("GEMINI_API_KEY", "")
 GEMINI_MODEL = appdata_settings.get("gemini_model") or os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+AI_ANALYSIS_MODE = appdata_settings.get("ai_mode") or os.getenv("AI_ANALYSIS_MODE", "antigravity_queue")
 
 # Serper.dev API Configuration (Top 5 Google SERP & Thẩm định đối thủ)
 SERPER_API_KEY = appdata_settings.get("serper_key") or os.getenv("SERPER_API_KEY", "")
 
-def save_env_config(gemini_key=None, gemini_model=None, serper_key=None):
+def save_env_config(gemini_key=None, gemini_model=None, serper_key=None, ai_mode=None):
     """Lưu cài đặt vĩnh viễn vào User AppData và file .env, cập nhật biến môi trường."""
-    global GEMINI_API_KEY, GEMINI_MODEL, SERPER_API_KEY, appdata_settings
+    global GEMINI_API_KEY, GEMINI_MODEL, SERPER_API_KEY, AI_ANALYSIS_MODE, appdata_settings
     
     # 1. Cập nhật dictionary AppData
     if gemini_key is not None:
@@ -59,6 +60,11 @@ def save_env_config(gemini_key=None, gemini_model=None, serper_key=None):
         SERPER_API_KEY = serper_key.strip()
         appdata_settings["serper_key"] = SERPER_API_KEY
         os.environ["SERPER_API_KEY"] = SERPER_API_KEY
+
+    if ai_mode is not None:
+        AI_ANALYSIS_MODE = ai_mode.strip()
+        appdata_settings["ai_mode"] = AI_ANALYSIS_MODE
+        os.environ["AI_ANALYSIS_MODE"] = AI_ANALYSIS_MODE
 
     # Ghi vào file settings.json (bền vững qua các lần cập nhật app)
     try:
@@ -80,6 +86,7 @@ def save_env_config(gemini_key=None, gemini_model=None, serper_key=None):
     current_lines["GEMINI_API_KEY"] = GEMINI_API_KEY
     current_lines["GEMINI_MODEL"] = GEMINI_MODEL
     current_lines["SERPER_API_KEY"] = SERPER_API_KEY
+    current_lines["AI_ANALYSIS_MODE"] = AI_ANALYSIS_MODE
 
     try:
         with open(ENV_PATH, "w", encoding="utf-8") as f:

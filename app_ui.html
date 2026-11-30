@@ -1633,6 +1633,22 @@
                 const isHigh = it.opportunity_score >= 8.0;
                 const card = document.createElement('div');
                 card.className = 'opp-card';
+
+                // Xử lý hiển thị số Vol chính xác của từ khóa cho tab Kho Vàng
+                let topicBadge = it.topic || '';
+                const volNum = parseInt(it.search_volume) || 0;
+                const volFormatted = volNum > 0 ? volNum.toLocaleString('vi-VN') : '';
+
+                if (volFormatted) {
+                    if (topicBadge.includes('Vol >=')) {
+                        topicBadge = topicBadge.replace(/Vol\s*>=\s*[\d,.]+/i, `Vol: ${volFormatted}`);
+                    } else if (topicBadge && !topicBadge.includes('Vol:')) {
+                        topicBadge = `${topicBadge} (Vol: ${volFormatted})`;
+                    } else if (!topicBadge) {
+                        topicBadge = `Vol: ${volFormatted}`;
+                    }
+                }
+
                 card.innerHTML = `
                     <div class="opp-card-header">
                         <div class="opp-title-box">
@@ -1640,7 +1656,7 @@
                             <span class="opp-entity-name">${it.entity_name || 'Chưa rõ tên'}</span>
                         </div>
                         <div class="opp-badges">
-                            ${it.topic ? `<span class="badge-topic">🏷️ ${it.topic}</span>` : ''}
+                            ${topicBadge ? `<span class="badge-topic">🏷️ ${topicBadge}</span>` : ''}
                             <span class="badge-tag">${it.category}</span>
                             <span class="badge-tag" style="color: var(--accent-blue);">${it.search_intent}</span>
                         </div>
