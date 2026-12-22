@@ -2453,14 +2453,15 @@ APP_HTML = r"""<!DOCTYPE html>
                     </div>
                 </div>
 
-                <!-- CẤU HÌNH DANH MỤC & SỐ LƯỢNG BỐC MỖI ĐỢT -->
-                <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 12px; margin-bottom: 12px;">
-                    <div class="form-group" style="margin: 0;">
-                        <label style="font-size: 12px; font-weight: 700;">🔗 Link Danh Mục Thuốc Sỉ (Mặc định: Thực Phẩm Chức Năng `tag=VDCL`):</label>
-                        <input type="text" id="tsInputCategoryUrl" class="form-input" value="https://thuocsi.vn/products?tag=VDCL" placeholder="https://thuocsi.vn/products?tag=VDCL">
+                <!-- CẤU HÌNH SỐ LƯỢNG BỐC MỖI ĐỢT (KHÓA CỨNG DANH MỤC THỰC PHẨM CHỨC NĂNG tag=VDCL) -->
+                <input type="hidden" id="tsInputCategoryUrl" value="https://thuocsi.vn/products?tag=VDCL">
+                <div style="display: flex; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; align-items: flex-end;">
+                    <div style="flex: 1; min-width: 240px; padding: 9px 12px; border-radius: 10px; background: var(--bg-input); border: 1px solid var(--border); font-size: 12.5px;">
+                        🎯 <b>Danh mục cố định:</b> <span style="color: var(--primary); font-weight: 800;">Thực Phẩm Chức Năng (Thuốc Sỉ)</span>
+                        • <a href="https://thuocsi.vn/products?tag=VDCL" target="_blank" style="color: var(--accent-blue); text-decoration: none; font-weight: 700;">thuocsi.vn/products?tag=VDCL ↗</a>
                     </div>
-                    <div class="form-group" style="margin: 0;">
-                        <label style="font-size: 12px; font-weight: 700;">🎯 Số sản phẩm bốc mới mỗi đợt (Không trùng):</label>
+                    <div class="form-group" style="margin: 0; min-width: 260px;">
+                        <label style="font-size: 12px; font-weight: 700;">📦 Số sản phẩm bốc mới mỗi đợt (Không trùng):</label>
                         <select id="tsSelectBatchSize" class="form-input form-select-styled">
                             <option value="10">10 sản phẩm mới / đợt (Nhanh ~15s)</option>
                             <option value="20" selected>20 sản phẩm mới / đợt (Khuyên dùng ~30s)</option>
