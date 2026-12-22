@@ -1944,7 +1944,221 @@ APP_HTML = r"""<!DOCTYPE html>
                 width: 100% !important;
             }
         }
-        </style>
+            /* ============================================================
+           PRO UI — TAB THUỐC SỈ (THUOCSI.VN TPCN DASHBOARD & TABLE)
+           ============================================================ */
+        .ts-kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+        .ts-kpi-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 13px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            box-shadow: var(--shadow-card);
+            position: relative;
+        }
+        .ts-kpi-card.accent-green { border-left: 4px solid #10b981; }
+        .ts-kpi-card.accent-amber { border-left: 4px solid #f59e0b; }
+        .ts-kpi-card.accent-red { border-left: 4px solid #ef4444; }
+        .ts-kpi-card.accent-blue { border-left: 4px solid #38bdf8; }
+        .ts-kpi-label {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.45px;
+            color: var(--text-muted);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .ts-kpi-val {
+            font-size: 24px;
+            font-weight: 900;
+            letter-spacing: -0.5px;
+            color: var(--text-main);
+        }
+        .ts-progress-wrap {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 14px;
+            border-radius: 10px;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+        }
+        .ts-progress-bar-bg {
+            flex: 1;
+            min-width: 140px;
+            height: 7px;
+            border-radius: 99px;
+            background: rgba(148, 163, 184, 0.22);
+            overflow: hidden;
+        }
+        .ts-progress-bar-fill {
+            height: 100%;
+            width: 0%;
+            border-radius: 99px;
+            background: linear-gradient(90deg, #10b981, #38bdf8);
+            transition: width 0.35s ease;
+        }
+        .ts-pill-bar {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .ts-filter-pill {
+            padding: 6px 12px;
+            border-radius: 99px;
+            border: 1px solid var(--border);
+            background: var(--bg-input);
+            color: var(--text-muted);
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .ts-filter-pill:hover { border-color: var(--primary); color: var(--text-main); }
+        .ts-filter-pill.active {
+            background: var(--primary);
+            border-color: var(--primary);
+            color: #fff;
+            box-shadow: 0 2px 8px rgba(16, 185, 129, 0.28);
+        }
+        .ts-table-wrap {
+            width: 100%;
+            overflow-x: auto;
+            max-height: 580px;
+            overflow-y: auto;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            background: var(--bg-card);
+        }
+        .ts-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12.5px;
+            text-align: left;
+        }
+        .ts-table thead th {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            background: var(--bg-input);
+            color: var(--text-muted);
+            font-size: 11px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.45px;
+            padding: 11px 12px;
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap;
+        }
+        .ts-table tbody tr {
+            border-bottom: 1px solid var(--border);
+            transition: background 0.12s ease;
+        }
+        .ts-table tbody tr:hover {
+            background: rgba(56, 189, 248, 0.05);
+        }
+        .ts-table tbody td {
+            padding: 12px;
+            vertical-align: top;
+        }
+        .ts-prod-cell {
+            display: flex;
+            gap: 11px;
+            align-items: flex-start;
+            min-width: 260px;
+        }
+        .ts-thumb {
+            width: 46px;
+            height: 46px;
+            border-radius: 9px;
+            object-fit: cover;
+            border: 1px solid var(--border);
+            background: #fff;
+            flex-shrink: 0;
+        }
+        .ts-thumb-fallback {
+            width: 46px;
+            height: 46px;
+            border-radius: 9px;
+            border: 1px solid var(--border);
+            background: var(--bg-input);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            flex-shrink: 0;
+        }
+        .ts-prod-name {
+            font-weight: 800;
+            font-size: 13px;
+            color: var(--text-main);
+            text-decoration: none;
+            line-height: 1.35;
+            display: block;
+        }
+        .ts-prod-name:hover { color: var(--primary); text-decoration: underline; }
+        .ts-prod-meta {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 4px;
+            line-height: 1.4;
+        }
+        .ts-verdict-box {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 6px 10px;
+            border-radius: 10px;
+            min-width: 96px;
+            text-align: center;
+        }
+        .ts-verdict-sell { background: rgba(16,185,129,0.13); border: 1.5px solid #10b981; color: #059669; }
+        .ts-verdict-consider { background: rgba(245,158,11,0.13); border: 1.5px solid #f59e0b; color: #d97706; }
+        .ts-verdict-skip { background: rgba(239,68,68,0.11); border: 1.5px solid #ef4444; color: #dc2626; }
+        .ts-score-num { font-size: 16px; font-weight: 900; line-height: 1.1; }
+        .ts-score-lbl { font-size: 10.5px; font-weight: 800; margin-top: 2px; }
+        .ts-sugg-tag {
+            display: inline-block;
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: 99px;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            color: var(--text-main);
+            margin: 2px 4px 2px 0;
+        }
+        .ts-action-btn {
+            padding: 5px 9px;
+            border-radius: 7px;
+            border: 1px solid var(--border);
+            background: var(--bg-input);
+            color: var(--text-main);
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-block;
+            white-space: nowrap;
+        }
+        .ts-action-btn:hover { border-color: var(--primary); color: var(--primary); }
+        @media (max-width: 980px) {
+            .ts-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+    </style>
 
 </head>
 <body>
@@ -2397,120 +2611,132 @@ APP_HTML = r"""<!DOCTYPE html>
             </div>
         </div>
 
-        <!-- TAB 5: NGHIÊN CỨU TỪ KHÓA SẢN PHẨM THUỐC SỈ (THUOCSI.VN REALTIME + AUTO-RELOGIN) -->
+        <!-- TAB 5: NGHIÊN CỨU TỪ KHÓA SẢN PHẨM THUỐC SỈ (PRO UI • THUOCSI.VN TPCN) -->
         <div id="tab-thuocsi" class="tab-pane">
-            <!-- HÀNG CHỈ SỐ TIẾN ĐỘ QUÉT -->
-            <div class="metrics-grid" style="grid-template-columns: repeat(5, 1fr); margin-bottom: 14px;">
-                <div class="metric-card">
-                    <div class="metric-header"><span class="metric-label">Đã Quét (Không Trùng)</span><span class="metric-icon">📦</span></div>
-                    <div id="tsScanned" class="metric-value">0</div>
+            <input type="hidden" id="tsInputCategoryUrl" value="https://thuocsi.vn/products?tag=VDCL">
+            <input type="hidden" id="tsFilterVerdict" value="all">
+
+            <!-- 1. DẢI KPI TỔNG QUAN -->
+            <div class="ts-kpi-grid">
+                <div class="ts-kpi-card">
+                    <div class="ts-kpi-label"><span>Đã Quét (Không Trùng)</span><span>📦</span></div>
+                    <div id="tsScanned" class="ts-kpi-val">0</div>
                 </div>
-                <div class="metric-card gold">
-                    <div class="metric-header"><span class="metric-label">🟢 Nên Bán</span><span class="metric-icon">💰</span></div>
-                    <div id="tsShouldSell" class="metric-value" style="color: #10b981;">0</div>
+                <div class="ts-kpi-card accent-green">
+                    <div class="ts-kpi-label"><span>🟢 Nên Bán Ngay</span><span>💰</span></div>
+                    <div id="tsShouldSell" class="ts-kpi-val" style="color: #10b981;">0</div>
                 </div>
-                <div class="metric-card">
-                    <div class="metric-header"><span class="metric-label">🟡 Cân Nhắc</span><span class="metric-icon">⚖️</span></div>
-                    <div id="tsConsider" class="metric-value" style="color: #f59e0b;">0</div>
+                <div class="ts-kpi-card accent-amber">
+                    <div class="ts-kpi-label"><span>🟡 Cân Nhắc</span><span>⚖️</span></div>
+                    <div id="tsConsider" class="ts-kpi-val" style="color: #f59e0b;">0</div>
                 </div>
-                <div class="metric-card">
-                    <div class="metric-header"><span class="metric-label">🔴 Bỏ Qua</span><span class="metric-icon">⛔</span></div>
-                    <div id="tsSkip" class="metric-value" style="color: #ef4444;">0</div>
+                <div class="ts-kpi-card accent-red">
+                    <div class="ts-kpi-label"><span>🔴 Bỏ Qua</span><span>⛔</span></div>
+                    <div id="tsSkip" class="ts-kpi-val" style="color: #ef4444;">0</div>
                 </div>
-                <div class="metric-card">
-                    <div class="metric-header"><span class="metric-label">Trang Đang Quét</span><span class="metric-icon">📄</span></div>
-                    <div id="tsPage" class="metric-value" style="color: var(--accent-blue);">#1</div>
+                <div class="ts-kpi-card accent-blue">
+                    <div class="ts-kpi-label"><span>Trang Đang Quét</span><span>📄</span></div>
+                    <div id="tsPage" class="ts-kpi-val" style="color: var(--accent-blue);">#1</div>
                 </div>
             </div>
 
-            <!-- BẢNG ĐIỀU KHIỂN BỐC SẢN PHẨM & ĐĂNG NHẬP THUỐC SỈ -->
-            <div class="control-card" style="margin-bottom: 14px;">
-                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
-                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                        <span style="font-size: 18px;">💊</span>
-                        <span style="font-weight: 800; font-size: 14px; color: var(--primary);">NGHIÊN CỨU TỪ KHÓA SẢN PHẨM THUỐC SỈ (THUOCSI.VN REALTIME)</span>
-                        <span id="tsCatalogBadge" class="prompt-badge" style="background: rgba(56, 189, 248, 0.14); color: var(--accent-blue); border: 1px solid rgba(56, 189, 248, 0.35);">Danh mục: VDCL</span>
+            <!-- 2. THANH ĐIỀU KHIỂN GỌN GÀNG -->
+            <div class="control-card" style="margin-bottom: 14px; padding: 14px 18px;">
+                <!-- Thanh tiến độ danh mục + trạng thái tài khoản -->
+                <div class="ts-progress-wrap">
+                    <div style="font-size: 12.5px; font-weight: 800; color: var(--text-main);">
+                        💊 Thực Phẩm Chức Năng (<a href="https://thuocsi.vn/products?tag=VDCL" target="_blank" style="color: var(--accent-blue); text-decoration: none;">Thuốc Sỉ ↗</a>)
                     </div>
-                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                        <span id="tsAuthStatus" style="font-size: 11.5px; padding: 4px 10px; border-radius: 16px; background: rgba(16,185,129,0.12); color: var(--primary); font-weight: 700;">🔐 Đang kiểm tra tài khoản...</span>
-                        <button class="btn btn-secondary" onclick="toggleThuocsiLoginBox()" style="width: auto; font-size: 11.5px; padding: 5px 10px; font-weight: 700;">🔑 Đăng Nhập / Đổi TK</button>
+                    <div class="ts-progress-bar-bg">
+                        <div id="tsProgressBarFill" class="ts-progress-bar-fill"></div>
                     </div>
+                    <span id="tsCatalogBadge" style="font-size: 11.5px; font-weight: 700; color: var(--text-muted);">Kho: 7.427 SP</span>
+                    <span id="tsAuthStatus" style="font-size: 11px; padding: 3px 10px; border-radius: 99px; background: rgba(16,185,129,0.12); color: var(--primary); font-weight: 700;">🔐 Đang kiểm tra...</span>
+                    <button class="ts-action-btn" onclick="toggleThuocsiLoginBox()">🔑 Tài khoản</button>
                 </div>
 
-                <!-- FORM ĐĂNG NHẬP THUỐC SỈ (LƯU CỤC BỘ + TỰ LOGIN LẠI KHI BỊ OUT) -->
+                <!-- Form đăng nhập ẩn gọn -->
                 <div id="tsLoginBox" style="display: none; background: var(--bg-input); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin-bottom: 12px;">
-                    <div style="font-size: 12px; font-weight: 800; color: var(--primary); margin-bottom: 8px;">🔐 ĐĂNG NHẬP TÀI KHOẢN THUOCSI.VN (Hệ thống tự động login lại nếu phiên bị out)</div>
+                    <div style="font-size: 12px; font-weight: 800; color: var(--primary); margin-bottom: 8px;">🔐 ĐĂNG NHẬP THUOCSI.VN (Tự động login lại khi hết phiên)</div>
                     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; align-items: end;">
                         <div class="form-group" style="margin: 0;">
-                            <label style="font-size: 11.5px; font-weight: 700;">Số điện thoại / Tài khoản:</label>
+                            <label style="font-size: 11.5px; font-weight: 700;">Số điện thoại:</label>
                             <input type="text" id="tsInputUser" class="form-input" placeholder="0333630635">
                         </div>
                         <div class="form-group" style="margin: 0;">
                             <label style="font-size: 11.5px; font-weight: 700;">Mật khẩu:</label>
                             <input type="password" id="tsInputPass" class="form-input" placeholder="Nhập mật khẩu Thuốc Sỉ">
                         </div>
-                        <button id="btnTsLogin" class="btn btn-primary" onclick="loginThuocsiNow()" style="font-weight: 800;">🔑 Đăng Nhập & Lưu Phiên</button>
+                        <button id="btnTsLogin" class="btn btn-primary" onclick="loginThuocsiNow()" style="font-weight: 800;">🔑 Đăng Nhập & Lưu</button>
                     </div>
                 </div>
 
-                <!-- CẤU HÌNH SỐ LƯỢNG BỐC MỖI ĐỢT (KHÓA CỨNG DANH MỤC THỰC PHẨM CHỨC NĂNG tag=VDCL) -->
-                <input type="hidden" id="tsInputCategoryUrl" value="https://thuocsi.vn/products?tag=VDCL">
-                <div style="display: flex; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; align-items: flex-end;">
-                    <div style="flex: 1; min-width: 240px; padding: 9px 12px; border-radius: 10px; background: var(--bg-input); border: 1px solid var(--border); font-size: 12.5px;">
-                        🎯 <b>Danh mục cố định:</b> <span style="color: var(--primary); font-weight: 800;">Thực Phẩm Chức Năng (Thuốc Sỉ)</span>
-                        • <a href="https://thuocsi.vn/products?tag=VDCL" target="_blank" style="color: var(--accent-blue); text-decoration: none; font-weight: 700;">thuocsi.vn/products?tag=VDCL ↗</a>
-                    </div>
-                    <div class="form-group" style="margin: 0; min-width: 260px;">
-                        <label style="font-size: 12px; font-weight: 700;">📦 Số sản phẩm bốc mới mỗi đợt (Không trùng):</label>
-                        <select id="tsSelectBatchSize" class="form-input form-select-styled">
-                            <option value="10">10 sản phẩm mới / đợt (Nhanh ~15s)</option>
-                            <option value="20" selected>20 sản phẩm mới / đợt (Khuyên dùng ~30s)</option>
-                            <option value="30">30 sản phẩm mới / đợt (~45s)</option>
-                            <option value="50">50 sản phẩm mới / đợt (~75s)</option>
-                            <option value="100">100 sản phẩm mới / đợt (Quét sâu)</option>
-                        </select>
-                    </div>
-                </div>
-
+                <!-- Hàng thao tác chính 1 dòng duy nhất -->
                 <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
-                    <button id="btnStartThuocsi" class="btn btn-primary" onclick="startThuocsiBatchScan()" style="width: auto; padding: 10px 20px; font-weight: 800;">
+                    <select id="tsSelectBatchSize" class="form-input form-select-styled" style="width: auto; min-width: 215px; font-weight: 700;">
+                        <option value="10">📦 Bốc 10 SP mới (~15s)</option>
+                        <option value="20" selected>📦 Bốc 20 SP mới (~30s)</option>
+                        <option value="30">📦 Bốc 30 SP mới (~45s)</option>
+                        <option value="50">📦 Bốc 50 SP mới (~75s)</option>
+                        <option value="100">📦 Bốc 100 SP mới (Quét sâu)</option>
+                    </select>
+                    <button id="btnStartThuocsi" class="btn btn-primary" onclick="startThuocsiBatchScan()" style="width: auto; padding: 9px 20px; font-weight: 800;">
                         🚀 BỐC & NGHIÊN CỨU ĐỢT TIẾP THEO
                     </button>
                     <button class="btn btn-secondary" onclick="exportThuocsiCsvNow()" style="width: auto; font-weight: 700; color: var(--primary); border-color: rgba(16,185,129,0.4);">
-                        📥 Xuất Excel/CSV (Kèm Tên Gốc)
+                        📥 Xuất Excel/CSV
                     </button>
                     <button class="btn btn-secondary" onclick="copyThuocsiMcpCmd(this)" style="width: auto; font-weight: 700; color: var(--accent-blue); border-color: rgba(56,189,248,0.4);">
-                        📋 Copy Lệnh AI Thẩm Định Sâu (MCP)
+                        🤖 Copy Lệnh AI (MCP)
                     </button>
-                    <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; cursor: pointer;">
-                        <input type="checkbox" id="tsChkSerper" style="width: 15px; height: 15px;"> Quét thêm Serper SERP
+                    <label title="Tốn 1 credit Serper/SP để lấy thêm đối thủ Google. Nên bỏ tick khi quét số lượng lớn." style="display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--text-muted); font-weight: 600; cursor: pointer;">
+                        <input type="checkbox" id="tsChkSerper" style="width: 14px; height: 14px;"> + Serper SERP
                     </label>
-                    <button class="btn btn-secondary" onclick="resetThuocsiCategoryNow()" style="width: auto; margin-left: auto; font-size: 11.5px; color: var(--danger); border-color: rgba(239,68,68,0.35);">
-                        🗑️ Reset Quét Lại Từ Trang 1
-                    </button>
+                    <div style="margin-left: auto; display: flex; gap: 6px; align-items: center;">
+                        <button id="btnTsToggleLog" class="ts-action-btn" onclick="toggleThuocsiLog()" style="display: none;">📜 Nhật ký</button>
+                        <button class="ts-action-btn" onclick="resetThuocsiCategoryNow()" style="color: var(--danger); border-color: rgba(239,68,68,0.35);">🗑️ Reset</button>
+                    </div>
                 </div>
 
-                <!-- LOG TIẾN ĐỘ REALTIME -->
-                <div id="tsLiveLogBox" style="display: none; margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--bg-input); border: 1px solid var(--border); font-family: Consolas, monospace; font-size: 11.5px; max-height: 150px; overflow-y: auto; white-space: pre-wrap; color: var(--text-main);"></div>
+                <!-- Log realtime tự thu gọn sau khi quét xong -->
+                <div id="tsLiveLogBox" style="display: none; margin-top: 10px; padding: 10px 12px; border-radius: 8px; background: var(--bg-input); border: 1px solid var(--border); font-family: Consolas, monospace; font-size: 11.5px; max-height: 135px; overflow-y: auto; white-space: pre-wrap; color: var(--text-main);"></div>
             </div>
 
-            <!-- DANH SÁCH KẾT QUẢ SẢN PHẨM ĐÃ NGHIÊN CỨU (KÈM TÊN GỐC THUỐC SỈ) -->
-            <div class="control-card">
+            <!-- 3. BẢNG KẾT QUẢ CHUYÊN NGHIỆP (DỄ SO SÁNH & QUYẾT ĐỊNH ĐĂNG BÁN) -->
+            <div class="control-card" style="padding: 14px 18px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
-                    <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-                        <span style="font-weight: 800; font-size: 13.5px;">📊 KẾT QUẢ NGHIÊN CỨU SẢN PHẨM THUỐC SỈ:</span>
-                        <select id="tsFilterVerdict" class="form-input" onchange="loadThuocsiResults()" style="width: auto; min-width: 150px; padding: 5px 10px; font-size: 12px;">
-                            <option value="all">Tất cả kết luận</option>
-                            <option value="NÊN BÁN">🟢 NÊN BÁN</option>
-                            <option value="CÂN NHẮC">🟡 CÂN NHẮC</option>
-                            <option value="BỎ QUA">🔴 BỎ QUA</option>
-                        </select>
-                        <input type="text" id="tsSearchInput" class="form-input" oninput="loadThuocsiResults()" placeholder="Tìm theo tên gốc, từ khóa, NCC..." style="width: 220px; padding: 5px 10px; font-size: 12px;">
+                    <div class="ts-pill-bar">
+                        <button class="ts-filter-pill active" data-verdict="all" onclick="setThuocsiVerdictFilter('all', this)">Tất cả (<span id="tsPillAll">0</span>)</button>
+                        <button class="ts-filter-pill" data-verdict="NÊN BÁN" onclick="setThuocsiVerdictFilter('NÊN BÁN', this)">🟢 Nên Bán (<span id="tsPillSell">0</span>)</button>
+                        <button class="ts-filter-pill" data-verdict="CÂN NHẮC" onclick="setThuocsiVerdictFilter('CÂN NHẮC', this)">🟡 Cân Nhắc (<span id="tsPillConsider">0</span>)</button>
+                        <button class="ts-filter-pill" data-verdict="BỎ QUA" onclick="setThuocsiVerdictFilter('BỎ QUA', this)">🔴 Bỏ Qua (<span id="tsPillSkip">0</span>)</button>
                     </div>
-                    <button class="btn btn-secondary" onclick="loadThuocsiResults()" style="width: auto; font-size: 11.5px; padding: 5px 12px; font-weight: 700;">🔄 Làm Mới</button>
+                    <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                        <select id="tsSortBy" class="form-input" onchange="renderThuocsiTable()" style="width: auto; padding: 6px 10px; font-size: 12px; font-weight: 700;">
+                            <option value="score_desc">⬇️ Điểm cao nhất trước</option>
+                            <option value="newest">🕒 Mới quét nhất trước</option>
+                            <option value="suggest_desc">🔥 Gợi ý Google nhiều nhất</option>
+                        </select>
+                        <input type="text" id="tsSearchInput" class="form-input" oninput="loadThuocsiResults()" placeholder="🔍 Tìm tên gốc, từ khóa, NCC..." style="width: 220px; padding: 6px 10px; font-size: 12px;">
+                        <button class="ts-action-btn" onclick="loadThuocsiResults()">🔄 Làm mới</button>
+                    </div>
                 </div>
-                <div id="tsResultsContainer" style="display: flex; flex-direction: column; gap: 8px; max-height: 520px; overflow-y: auto;">
-                    <div style="font-size: 12.5px; color: var(--text-muted);">Chưa có sản phẩm Thuốc Sỉ nào được quét. Hãy bấm "🚀 BỐC & NGHIÊN CỨU ĐỢT TIẾP THEO" để bắt đầu từ Trang 1!</div>
+
+                <div class="ts-table-wrap">
+                    <table class="ts-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 118px;">Kết luận</th>
+                                <th style="min-width: 280px;">Sản phẩm gốc Thuốc Sỉ</th>
+                                <th style="min-width: 190px;">Từ khóa & Nhu cầu</th>
+                                <th style="min-width: 260px;">Đánh giá & Gợi ý khách hay tìm</th>
+                                <th style="width: 105px; text-align: right;">Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tsResultsContainer">
+                            <tr><td colspan="5" style="text-align:center; padding: 28px; color: var(--text-muted);">Chưa có sản phẩm nào. Bấm <b>🚀 BỐC & NGHIÊN CỨU ĐỢT TIẾP THEO</b> để bắt đầu!</td></tr>
+                        </tbody>
+                    </table>
                 </div>
             </div>
         </div>
@@ -4545,17 +4771,34 @@ APP_HTML = r"""<!DOCTYPE html>
             }
         }
 
+        let _tsCachedItems = [];
+        let _tsTotalCatalog = 7427;
+
+        function toggleThuocsiLog() {
+            const box = document.getElementById('tsLiveLogBox');
+            if (box) box.style.display = (box.style.display === 'none' ? 'block' : 'none');
+        }
+
+        function setThuocsiVerdictFilter(verdict, btnEl) {
+            const hidden = document.getElementById('tsFilterVerdict');
+            if (hidden) hidden.value = verdict;
+            document.querySelectorAll('.ts-filter-pill').forEach(b => b.classList.remove('active'));
+            if (btnEl) btnEl.classList.add('active');
+            loadThuocsiResults();
+        }
+
         async function pollThuocsiProgress() {
             try {
                 const st = await window.pywebview.api.get_thuocsi_run_status();
                 const logBox = document.getElementById('tsLiveLogBox');
+                const toggleBtn = document.getElementById('btnTsToggleLog');
                 if (logBox && Array.isArray(st.logs)) {
                     logBox.textContent = st.logs.join('\n');
                     logBox.scrollTop = logBox.scrollHeight;
+                    if (toggleBtn && st.logs.length > 0) toggleBtn.style.display = 'inline-block';
                 }
                 if (st.total_catalog > 0) {
-                    const b = document.getElementById('tsCatalogBadge');
-                    if (b) b.textContent = `Tổng kho Thuốc Sỉ: ${st.total_catalog.toLocaleString()} SP`;
+                    _tsTotalCatalog = st.total_catalog;
                 }
                 await loadThuocsiResults();
                 if (!st.running) {
@@ -4566,6 +4809,8 @@ APP_HTML = r"""<!DOCTYPE html>
                         btn.disabled = false;
                         btn.textContent = '🚀 BỐC & NGHIÊN CỨU ĐỢT TIẾP THEO';
                     }
+                    // Thu gọn log sau khi chạy xong để bảng kết quả chiếm toàn bộ tầm mắt
+                    if (logBox) logBox.style.display = 'none';
                     await refreshThuocsiAccountStatus();
                 }
             } catch (e) {}
@@ -4576,52 +4821,109 @@ APP_HTML = r"""<!DOCTYPE html>
                 const catUrl = (document.getElementById('tsInputCategoryUrl')?.value || 'https://thuocsi.vn/products?tag=VDCL').trim();
                 const verdict = document.getElementById('tsFilterVerdict')?.value || 'all';
                 const search = (document.getElementById('tsSearchInput')?.value || '').trim();
-                const data = await window.pywebview.api.get_thuocsi_dashboard(catUrl, verdict, search, 150);
+                const data = await window.pywebview.api.get_thuocsi_dashboard(catUrl, verdict, search, 200);
                 if (!data) return;
 
                 const s = data.stats || {};
+                const scanned = s.total_scanned || 0;
                 const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-                setTxt('tsScanned', (s.total_scanned || 0).toLocaleString());
+                setTxt('tsScanned', scanned.toLocaleString());
                 setTxt('tsShouldSell', (s.should_sell || 0).toLocaleString());
                 setTxt('tsConsider', (s.consider || 0).toLocaleString());
                 setTxt('tsSkip', (s.skip_count || 0).toLocaleString());
                 setTxt('tsPage', '#' + (s.max_page || 1));
 
-                const items = data.items || [];
-                const container = document.getElementById('tsResultsContainer');
-                if (!container) return;
-                if (items.length === 0) {
-                    container.innerHTML = '<div style="font-size:12.5px; color:var(--text-muted);">Chưa có sản phẩm nào khớp bộ lọc. Hãy bấm "🚀 BỐC & NGHIÊN CỨU ĐỢT TIẾP THEO"!</div>';
-                    return;
-                }
+                setTxt('tsPillAll', scanned.toLocaleString());
+                setTxt('tsPillSell', (s.should_sell || 0).toLocaleString());
+                setTxt('tsPillConsider', (s.consider || 0).toLocaleString());
+                setTxt('tsPillSkip', (s.skip_count || 0).toLocaleString());
 
-                container.innerHTML = items.map(it => {
-                    const v = it.verdict || 'CÂN NHẮC';
-                    const col = v === 'NÊN BÁN' ? '#10b981' : (v === 'BỎ QUA' ? '#ef4444' : '#f59e0b');
-                    const bg = v === 'NÊN BÁN' ? 'rgba(16,185,129,0.12)' : (v === 'BỎ QUA' ? 'rgba(239,68,68,0.10)' : 'rgba(245,158,11,0.12)');
-                    const suggs = (it.suggest_samples || []).slice(0, 5).map(x => `<span style="font-size:11px; padding:2px 7px; border-radius:10px; background:var(--bg-card); border:1px solid var(--border);">${escapeHtml(x)}</span>`).join(' ');
-                    const aiTag = it.ai_verdict_done ? '<span style="font-size:10.5px; padding:2px 7px; border-radius:10px; background:rgba(56,189,248,0.16); color:var(--accent-blue); font-weight:700;">🤖 AI MCP Đã Duyệt</span>' : '';
+                const pct = _tsTotalCatalog > 0 ? Math.min(100, (scanned / _tsTotalCatalog) * 100) : 0;
+                const fill = document.getElementById('tsProgressBarFill');
+                if (fill) fill.style.width = Math.max(pct, scanned > 0 ? 1.5 : 0) + '%';
+                setTxt('tsCatalogBadge', `${scanned.toLocaleString()} / ${_tsTotalCatalog.toLocaleString()} SP (${pct.toFixed(1)}%)`);
 
-                    return `<div style="padding:12px 14px; border-radius:10px; background:var(--bg-input); border-left:4px solid ${col}; border-top:1px solid var(--border); border-right:1px solid var(--border); border-bottom:1px solid var(--border);">
-                        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap;">
-                            <div style="flex:1; min-width:260px;">
-                                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                                    <span style="font-weight:900; font-size:12px; color:${col}; background:${bg}; padding:3px 9px; border-radius:8px; border:1px solid ${col};">${escapeHtml(v)} (${it.demand_score}/10)</span>
-                                    <a href="${escapeHtml(it.product_url)}" target="_blank" style="font-weight:800; font-size:13.5px; color:var(--text-main); text-decoration:none;">${escapeHtml(it.original_name)} ↗</a>
-                                    ${aiTag}
-                                </div>
-                                <div style="font-size:11.5px; color:var(--text-muted); margin-top:4px;">
-                                    🔍 Từ khóa: <b style="color:var(--accent-blue);">${escapeHtml(it.search_keyword)}</b> • Gợi ý Google: <b>${it.suggest_count}</b> (Mua/Giá: <b>${it.commercial_suggest_count}</b>) • NCC: <b>${escapeHtml(it.seller_name || 'N/A')}</b> • Trang <b>#${it.page_number}</b> • SKU: <code>${escapeHtml(it.sku)}</code>
-                                </div>
-                                <div style="font-size:12px; color:var(--text-main); margin-top:5px;">${escapeHtml(it.reason || '')}</div>
-                                ${suggs ? `<div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:6px;">${suggs}</div>` : ''}
-                            </div>
-                        </div>
-                    </div>`;
-                }).join('');
+                _tsCachedItems = data.items || [];
+                renderThuocsiTable();
             } catch (e) {
                 console.error('Lỗi tải kết quả Thuốc Sỉ:', e);
             }
+        }
+
+        function renderThuocsiTable() {
+            const container = document.getElementById('tsResultsContainer');
+            if (!container) return;
+            if (!_tsCachedItems || _tsCachedItems.length === 0) {
+                container.innerHTML = '<tr><td colspan="5" style="text-align:center; padding: 28px; color: var(--text-muted);">Chưa có sản phẩm nào khớp bộ lọc. Hãy bấm <b>🚀 BỐC & NGHIÊN CỨU ĐỢT TIẾP THEO</b>!</td></tr>';
+                return;
+            }
+
+            const sortBy = document.getElementById('tsSortBy')?.value || 'score_desc';
+            const list = [..._tsCachedItems];
+            if (sortBy === 'score_desc') {
+                list.sort((a, b) => (b.demand_score - a.demand_score) || (b.suggest_count - a.suggest_count));
+            } else if (sortBy === 'suggest_desc') {
+                list.sort((a, b) => (b.suggest_count - a.suggest_count) || (b.demand_score - a.demand_score));
+            } else {
+                list.sort((a, b) => b.id - a.id);
+            }
+
+            container.innerHTML = list.map(it => {
+                const v = it.verdict || 'CÂN NHẮC';
+                const vCls = v === 'NÊN BÁN' ? 'ts-verdict-sell' : (v === 'BỎ QUA' ? 'ts-verdict-skip' : 'ts-verdict-consider');
+                const vIcon = v === 'NÊN BÁN' ? '🟢' : (v === 'BỎ QUA' ? '🔴' : '🟡');
+                const aiTag = it.ai_verdict_done ? '<div style="font-size:10px; margin-top:4px; color:var(--accent-blue); font-weight:800;">🤖 AI MCP</div>' : '';
+
+                const thumbHtml = it.image_url
+                    ? `<img class="ts-thumb" src="${escapeHtml(it.image_url)}" alt="" onerror="this.style.display='none'">`
+                    : `<div class="ts-thumb-fallback">💊</div>`;
+
+                const suggPct = Math.min(100, Math.round(((it.suggest_count || 0) / 18) * 100));
+                const barCol = v === 'NÊN BÁN' ? '#10b981' : (v === 'BỎ QUA' ? '#ef4444' : '#f59e0b');
+                const suggs = (it.suggest_samples || []).slice(0, 4).map(x => `<span class="ts-sugg-tag">${escapeHtml(x)}</span>`).join('');
+                const safeCopyName = escapeHtml(it.original_name || '').replace(/'/g, '');
+
+                return `<tr>
+                    <td>
+                        <div class="ts-verdict-box ${vCls}">
+                            <div class="ts-score-num">${it.demand_score}/10</div>
+                            <div class="ts-score-lbl">${vIcon} ${escapeHtml(v)}</div>
+                        </div>
+                        ${aiTag}
+                    </td>
+                    <td>
+                        <div class="ts-prod-cell">
+                            ${thumbHtml}
+                            <div>
+                                <a class="ts-prod-name" href="${escapeHtml(it.product_url)}" target="_blank">${escapeHtml(it.original_name)}</a>
+                                <div class="ts-prod-meta">
+                                    🏢 ${escapeHtml(it.seller_name || 'N/A')} &nbsp;•&nbsp; 📄 Trang <b>#${it.page_number}</b><br>
+                                    🔖 SKU: <code>${escapeHtml(it.sku)}</code>
+                                </div>
+                            </div>
+                        </div>
+                    </td>
+                    <td>
+                        <div style="font-weight:800; color:var(--accent-blue); font-size:12.5px; margin-bottom:5px;">🔍 ${escapeHtml(it.search_keyword)}</div>
+                        <div style="height:6px; border-radius:99px; background:rgba(148,163,184,0.22); overflow:hidden; margin-bottom:5px;">
+                            <div style="width:${suggPct}%; height:100%; background:${barCol};"></div>
+                        </div>
+                        <div style="font-size:11.5px; color:var(--text-muted);">
+                            Google: <b style="color:var(--text-main);">${it.suggest_count}</b> gợi ý &nbsp;•&nbsp; Mua/Giá: <b style="color:var(--primary);">${it.commercial_suggest_count}</b>
+                        </div>
+                    </td>
+                    <td>
+                        <div style="font-size:12px; color:var(--text-main); line-height:1.4; margin-bottom:5px;">${escapeHtml(it.reason || '')}</div>
+                        <div>${suggs}</div>
+                    </td>
+                    <td style="text-align:right; white-space:nowrap;">
+                        <div style="display:flex; flex-direction:column; gap:5px; align-items:flex-end;">
+                            <button class="ts-action-btn" onclick="copyTextSafe('${safeCopyName}', this)">📋 Copy tên</button>
+                            <a class="ts-action-btn" href="${escapeHtml(it.product_url)}" target="_blank">🔗 Xem SP ↗</a>
+                        </div>
+                    </td>
+                </tr>`;
+            }).join('');
         }
 
         async function exportThuocsiCsvNow() {
