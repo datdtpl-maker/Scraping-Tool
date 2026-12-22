@@ -2121,16 +2121,17 @@ APP_HTML = r"""<!DOCTYPE html>
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            padding: 6px 10px;
+            padding: 7px 12px;
             border-radius: 10px;
-            min-width: 96px;
+            min-width: 114px;
             text-align: center;
+            white-space: nowrap;
         }
         .ts-verdict-sell { background: rgba(16,185,129,0.13); border: 1.5px solid #10b981; color: #059669; }
         .ts-verdict-consider { background: rgba(245,158,11,0.13); border: 1.5px solid #f59e0b; color: #d97706; }
         .ts-verdict-skip { background: rgba(239,68,68,0.11); border: 1.5px solid #ef4444; color: #dc2626; }
-        .ts-score-num { font-size: 16px; font-weight: 900; line-height: 1.1; }
-        .ts-score-lbl { font-size: 10.5px; font-weight: 800; margin-top: 2px; }
+        .ts-score-num { font-size: 16px; font-weight: 900; line-height: 1.1; white-space: nowrap; }
+        .ts-score-lbl { font-size: 10.5px; font-weight: 800; margin-top: 3px; white-space: nowrap; letter-spacing: 0.2px; }
         .ts-sugg-tag {
             display: inline-block;
             font-size: 11px;
@@ -2673,7 +2674,7 @@ APP_HTML = r"""<!DOCTYPE html>
 
                 <!-- Hàng thao tác chính 1 dòng duy nhất -->
                 <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
-                    <select id="tsSelectBatchSize" class="form-input form-select-styled" style="width: auto; min-width: 215px; font-weight: 700;">
+                    <select id="tsSelectBatchSize" class="form-input form-select-styled" style="width: 240px; flex: 0 0 240px; font-weight: 700;">
                         <option value="10">📦 Bốc 10 SP mới (~15s)</option>
                         <option value="20" selected>📦 Bốc 20 SP mới (~30s)</option>
                         <option value="30">📦 Bốc 30 SP mới (~45s)</option>
@@ -2726,7 +2727,7 @@ APP_HTML = r"""<!DOCTYPE html>
                     <table class="ts-table">
                         <thead>
                             <tr>
-                                <th style="width: 118px;">Kết luận</th>
+                                <th style="width: 136px;">Kết luận</th>
                                 <th style="min-width: 280px;">Sản phẩm gốc Thuốc Sỉ</th>
                                 <th style="min-width: 190px;">Từ khóa & Nhu cầu</th>
                                 <th style="min-width: 260px;">Đánh giá & Gợi ý khách hay tìm</th>
@@ -4884,7 +4885,7 @@ APP_HTML = r"""<!DOCTYPE html>
                 const safeCopyName = escapeHtml(it.original_name || '').replace(/'/g, '');
 
                 return `<tr>
-                    <td>
+                    <td style="vertical-align: middle;">
                         <div class="ts-verdict-box ${vCls}">
                             <div class="ts-score-num">${it.demand_score}/10</div>
                             <div class="ts-score-lbl">${vIcon} ${escapeHtml(v)}</div>
