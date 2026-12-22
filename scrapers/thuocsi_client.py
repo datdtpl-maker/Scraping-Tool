@@ -220,19 +220,39 @@ class ThuocsiClient:
         category_url_or_tag: str,
         batch_size: int,
         seen_skus: set[str],
+        seen_names: set[str] | None = None,
         start_page: int = 1,
         page_size: int = 30,
     ) -> dict[str, Any]:
-        """Bốc đúng `batch_size` sản phẩm MỚI CHƯA TỪNG QUÉT. Hết trang 1 tự lật trang 2, 3, 4... cho tới khi đủ số lượng hoặc hết danh mục."""
+        """Bốc đúng `batch_size` sản phẩm MỚI CHƯA TỪNG QUÉT (chống trùng cả SKU lẫn tên gốc giữa nhiều NCC).
+        Luôn quét nhanh Trang 1-2 trước để tự động bắt mọi sản phẩm MỚI vừa lên kệ Thuốc Sỉ, sau đó nhảy tiếp sang trang đang dở."""
         cat_spec = parse_thuocsi_category(category_url_or_tag)
         picked: list[dict[str, Any]] = []
-        local_seen = set(seen_skus)
-        current_page = max(1, int(start_page))
+        local_seen_skus = set(seen_skus)
+        local_seen_names = set(seen_names or set())
+        resume_page = max(1, int(start_page))
         total_catalog = 0
         pages_scanned = 0
-        max_pages_safety = 300  # 300 * 30 = 9,000 sản phẩm
+        max_pages_safety = 300
+
+        # Tạo thứ tự trang thông minh: luôn kiểm tra Trang 1 & 2 trước (bắt SP mới lên Thuốc Sỉ), sau đó tiếp tục từ resume_page
+        pages_to_visit: list[int] = []
+        if resume_page > 2:
+            pages_to_visit.extend([1, 2])
+        elif resume_page == 2:
+            pages_to_visit.append(1)
+
+        current_tail_page = resume_page
 
         while len(picked) < int(batch_size) and pages_scanned < max_pages_safety:
+            if pages_to_visit:
+                current_page = pages_to_visit.pop(0)
+                is_fresh_check = True
+            else:
+                current_page = current_tail_page
+                current_tail_page += 1
+                is_fresh_check = False
+
             page_res = self.fetch_products_page(cat_spec, page=current_page, page_size=page_size)
             if not page_res.get("success"):
                 if picked:
@@ -251,39 +271,41 @@ class ThuocsiClient:
             pages_scanned += 1
 
             if not items:
-                # Đã đi hết toàn bộ các trang trong danh mục
+                if is_fresh_check:
+                    continue
                 break
 
             new_on_page = 0
             for item in items:
-                if item["sku"] in local_seen:
+                norm_name = re.sub(r"\s+", " ", item["original_name"].strip().lower())
+                if item["sku"] in local_seen_skus or norm_name in local_seen_names:
                     continue
-                local_seen.add(item["sku"])
+                local_seen_skus.add(item["sku"])
+                local_seen_names.add(norm_name)
                 picked.append(item)
                 new_on_page += 1
                 if len(picked) >= int(batch_size):
                     break
 
+            tag_note = " (Kiểm tra SP mới lên kệ)" if is_fresh_check else ""
             print(
-                f"📦 [THUOCSI TRANG {current_page}]: Lấy {len(items)} SP | "
+                f"📦 [THUOCSI TRANG {current_page}]{tag_note}: Lấy {len(items)} SP | "
                 f"Mới chưa trùng: +{new_on_page} | Đã gom: {len(picked)}/{batch_size} (Tổng danh mục: {total_catalog:,})"
             )
 
             if len(picked) >= int(batch_size):
                 break
 
-            # Nếu còn trang tiếp theo thì lật trang
-            if total_catalog > 0 and (current_page * page_size) >= total_catalog:
+            if not is_fresh_check and total_catalog > 0 and (current_page * page_size) >= total_catalog:
                 break
 
-            current_page += 1
             time.sleep(0.18)
 
         return {
             "success": True,
             "picked": picked,
             "total_catalog": total_catalog,
-            "last_page": current_page,
+            "last_page": max(resume_page, current_tail_page - 1),
             "category_tag": cat_spec.get("label", "VDCL"),
             "exhausted": len(picked) < int(batch_size),
         }

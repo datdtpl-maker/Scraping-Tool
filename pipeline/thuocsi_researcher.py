@@ -225,18 +225,18 @@ def run_thuocsi_batch_research(
     print(f"💊 [THUỐC SỈ RESEARCH]: BẮT ĐẦU BỐC {safe_batch} SẢN PHẨM MỚI (Danh mục: {cat_tag})")
     print("=" * 65)
 
-    seen_skus = database.get_thuocsi_scanned_skus(category_tag=cat_tag)
+    seen_skus, seen_names = database.get_thuocsi_scanned_keys(category_tag=cat_tag)
     last_page = database.get_thuocsi_last_page(category_tag=cat_tag)
-    # Bắt đầu từ trang cuối đã quét (nếu > 1) để không phải lật lại từ trang 1 lãng phí
     start_page = max(1, last_page)
 
-    print(f"📌 Đã quét trước đó: {len(seen_skus)} SP | Bắt đầu quét tiếp từ Trang #{start_page} (chống trùng 100%)...")
+    print(f"📌 Đã quét trước đó: {len(seen_skus)} SP | Kiểm tra nhanh Trang 1-2 bắt SP mới + quét tiếp từ Trang #{start_page} (chống trùng SKU & tên SP)...")
 
     client = ThuocsiClient()
     pick_res = client.pick_unseen_batch(
         category_url_or_tag=category_url,
         batch_size=safe_batch,
         seen_skus=seen_skus,
+        seen_names=seen_names,
         start_page=start_page,
         page_size=30,
     )

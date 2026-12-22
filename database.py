@@ -923,16 +923,28 @@ def delete_review_audit(audit_id: int) -> bool:
 # ============================================================
 # QUẢN LÝ NGHIÊN CỨU TỪ KHÓA SẢN PHẨM THUỐC SỈ (THUOCSI.VN)
 # ============================================================
-def get_thuocsi_scanned_skus(category_tag: str = "") -> set[str]:
-    """Lấy tập hợp toàn bộ SKU đã quét để đảm bảo đợt sau bốc tiếp 100% KHÔNG TRÙNG."""
+def get_thuocsi_scanned_keys(category_tag: str = "") -> tuple[set[str], set[str]]:
+    """Lấy tập hợp toàn bộ (SKU, tên sản phẩm chuẩn hóa) đã quét để chống trùng tuyệt đối kể cả khi nhiều NCC bán cùng 1 SP."""
     conn = get_connection()
     cursor = conn.cursor()
     if category_tag and category_tag.strip():
-        cursor.execute("SELECT sku FROM thuocsi_products WHERE category_tag = ?", (category_tag.strip(),))
+        cursor.execute("SELECT sku, original_name FROM thuocsi_products WHERE category_tag = ?", (category_tag.strip(),))
     else:
-        cursor.execute("SELECT sku FROM thuocsi_products")
-    skus = {str(r[0]) for r in cursor.fetchall() if r[0]}
+        cursor.execute("SELECT sku, original_name FROM thuocsi_products")
+    skus = set()
+    names = set()
+    for r in cursor.fetchall():
+        if r[0]:
+            skus.add(str(r[0]))
+        if r[1]:
+            names.add(re.sub(r"\s+", " ", str(r[1]).strip().lower()))
     conn.close()
+    return skus, names
+
+
+def get_thuocsi_scanned_skus(category_tag: str = "") -> set[str]:
+    """Lấy tập hợp toàn bộ SKU đã quét để đảm bảo đợt sau bốc tiếp 100% KHÔNG TRÙNG."""
+    skus, _ = get_thuocsi_scanned_keys(category_tag=category_tag)
     return skus
 
 
