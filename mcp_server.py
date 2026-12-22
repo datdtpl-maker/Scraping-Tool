@@ -88,7 +88,13 @@ Khi người dùng nhắn "phân tích review mới nhất" hoặc yêu cầu g�
    - **Đề xuất chốt (`verdict`)**: `NÊN LÀM` | `CÂN NHẮC` | `KHÔNG NÊN LÀM`, chấm `verdict_score` (1.0–10.0) và viết `verdict_reason` ngắn gọn.
 3. Bắt buộc gọi `hunter_submit_review_strategy(...)` để ghi toàn bộ chiến lược này vào SQLite cho giao diện Web hiển thị ngay.
 
-### 6. NGUYÊN TẮC ĐỐI ĐÁP VỚI NGƯỜI DÙNG
+### 6. QUY TRÌNH BỐC & THẨM ĐỊNH SẢN PHẨM THUỐC SỈ (THUOCSI.VN — THỰC PHẨM CHỨC NĂNG `tag=VDCL`)
+- Khi người dùng yêu cầu **bốc thêm sản phẩm Thuốc Sỉ mới** từ bất kỳ IDE nào:
+  1. Gọi `hunter_trigger_thuocsi_batch(batch_size=20)` (tối đa 50 SP/lần; tự động đăng nhập lại nếu out phiên, tự lật trang, chống trùng 100% cả SKU lẫn Tên SP, và luôn liếc Trang 1–2 bắt SP mới lên kệ).
+  2. Đọc danh sách SP mới trả về (hoặc gọi `hunter_query_thuocsi_products(only_unreviewed=True, limit=30)`).
+  3. Phân tích sâu nhu cầu thị trường / biên lợi nhuận / khả năng bán Shopee-TikTok, chốt `NÊN BÁN` | `CÂN NHẮC` | `BỎ QUA` (1.0–10.0) và gọi `hunter_submit_thuocsi_verdicts(...)` lưu ngược về Web.
+
+### 7. NGUYÊN TẮC ĐỐI ĐÁP VỚI NGƯỜI DÙNG
 - Luôn gọi tool (`hunter_get_system_overview`, `hunter_query_gold_vault`, `hunter_fetch_pending_batch`) để đọc dữ liệu thật từ SQLite trước khi trả lời; tuyệt đối không đoán mò số liệu.
 - Trả lời ngắn gọn, đánh số rõ ràng, ưu tiên Top cơ hội điểm cao nhất trước.
 """.strip()
@@ -587,6 +593,38 @@ def hunter_submit_review_strategy(
     ok = _retry_db_op(database.save_review_ai_strategy, int(audit_id), strategy)
     _audit_logger.info("TOOL hunter_submit_review_strategy | id=%d verdict=%s score=%s ok=%s", int(audit_id), v_clean, strategy["verdict_score"], ok)
     return {"success": ok, "audit_id": int(audit_id), "strategy": strategy}
+
+
+@mcp_server.tool()
+def hunter_trigger_thuocsi_batch(
+    batch_size: int = 20,
+    use_serper: bool = False,
+) -> dict[str, Any]:
+    """Ra lệnh trực tiếp cho máy chủ bốc thêm `batch_size` sản phẩm MỚI (không trùng SKU & tên SP) từ danh mục Thực Phẩm Chức Năng Thuốc Sỉ (`tag=VDCL`), tự động đăng nhập lại nếu hết phiên, quét Google Suggest 4 luồng và lưu vào SQLite. Trả về ngay danh sách SP vừa bốc để AI thẩm định và gọi `hunter_submit_thuocsi_verdicts`."""
+    from pipeline.thuocsi_researcher import run_thuocsi_batch_research
+
+    safe_batch = max(1, min(_parse_int(batch_size, 20), 50))
+    _audit_logger.info("TOOL hunter_trigger_thuocsi_batch | batch_size=%d use_serper=%s", safe_batch, bool(use_serper))
+
+    res = run_thuocsi_batch_research(
+        category_url="https://thuocsi.vn/products?tag=VDCL",
+        batch_size=safe_batch,
+        use_serper=bool(use_serper),
+    )
+    if not res.get("success"):
+        return res
+
+    # Trả kèm luôn các sản phẩm chưa được AI duyệt để IDE phân tích ngay lập tức
+    unreviewed = _retry_db_op(
+        database.get_thuocsi_products,
+        category_tag="VDCL",
+        limit=safe_batch,
+        only_unreviewed=True,
+        sort_by="newest",
+    )
+    res["unreviewed_items"] = unreviewed
+    res["next_step_hint"] = "Đánh giá các sản phẩm trong unreviewed_items và gọi hunter_submit_thuocsi_verdicts() để lưu kết luận về Web."
+    return res
 
 
 @mcp_server.tool()

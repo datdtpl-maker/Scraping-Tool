@@ -4994,7 +4994,7 @@ APP_HTML = r"""<!DOCTYPE html>
         }
 
         function copyThuocsiMcpCmd(btnEl) {
-            const cmd = 'Dùng MCP keyword-hunter gọi hunter_query_thuocsi_products(only_unreviewed=true, limit=30) để đọc các sản phẩm Thuốc Sỉ vừa bốc kèm tên gốc và gợi ý Google, đánh giá sâu nhu cầu thị trường/biên lợi nhuận rồi chốt NÊN BÁN / CÂN NHẮC / BỎ QUA và gọi hunter_submit_thuocsi_verdicts lưu ngược về Web.';
+            const cmd = 'Dùng MCP keyword-hunter gọi hunter_query_thuocsi_products(only_unreviewed=true, limit=30). Nếu chưa có sản phẩm mới chờ duyệt thì gọi luôn hunter_trigger_thuocsi_batch(batch_size=20) để máy chủ tự bốc thêm 20 SP Thực phẩm chức năng mới từ Thuốc Sỉ (không trùng), sau đó đánh giá sâu nhu cầu thị trường/biên lợi nhuận, chốt NÊN BÁN / CÂN NHẮC / BỎ QUA và gọi hunter_submit_thuocsi_verdicts lưu ngược về Web.';
             copyTextSafe(cmd, btnEl);
         }
 
