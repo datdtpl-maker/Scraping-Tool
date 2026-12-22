@@ -12,12 +12,12 @@ os.chdir(str(BASE_DIR))
 
 # Cấu hình log watchdog
 LOG_FILE = BASE_DIR / "service_watchdog.log"
-logging.basicConfig(
-    filename=str(LOG_FILE),
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(message)s",
-    encoding="utf-8"
-)
+from logging.handlers import RotatingFileHandler
+
+# Cấu hình ghi log xoay vòng tối đa 1MB (không bao giờ phình ổ cứng)
+_rot_handler = RotatingFileHandler(str(LOG_FILE), maxBytes=1 * 1024 * 1024, backupCount=1, encoding="utf-8")
+_rot_handler.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(message)s"))
+logging.basicConfig(level=logging.INFO, handlers=[_rot_handler])
 
 LOCK_FILE = BASE_DIR / ".watchdog.lock"
 
@@ -106,7 +106,6 @@ def acquire_lock():
             old_pid = int(LOCK_FILE.read_text().strip())
             import psutil
             if old_pid != pid and psutil.pid_exists(old_pid):
-                logging.warning(f"Watchdog da dang chay voi PID {old_pid}. Thoat tien trinh moi.")
                 sys.exit(0)
         except Exception:
             pass

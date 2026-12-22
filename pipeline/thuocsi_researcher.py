@@ -14,6 +14,7 @@ import json
 import urllib.request
 import urllib.parse
 import ssl
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any
 
 import config
@@ -46,10 +47,17 @@ _COMMERCIAL_MARKERS = [
 ]
 
 
+# Đuôi tên nhà sản xuất / dạng công ty thường dính ở cuối tên Thuốc Sỉ làm lệch gợi ý Google
+_TRAILING_COMPANY_RE = re.compile(
+    r"\b(?:pt\s+sari|tnhh|công ty|cty|v-biotech|biotech|pharma|pharmaceuticals?|nutrition|laboratories?|ltd|inc)\b.*$",
+    re.IGNORECASE,
+)
+
+
 def extract_clean_product_keyword(original_name: str) -> str:
     """Rút gọn tên gốc Thuốc Sỉ thành đúng tên sản phẩm/thương hiệu khách hay gõ Google.
-    VD: 'Nội Tiết Tố Optimum DIM Bioperine Hotchland Nutrition (C/30v)' -> 'Optimum DIM Bioperine'
-        'Bổ Sung Canxi Hỗ Trợ Loãng Xương Corbiere Calcium Plus Sanofi (H/30o/10ml)' -> 'Corbiere Calcium Plus'
+    VD: 'Bột sủi thanh nhiệt sensa cools pt sari (lốc/6h/6g)' -> 'sensa cools'
+        'Combo 20 Multi-opc opc (tube/20 viên sủi)' -> 'Multi-opc'
     """
     name = (original_name or "").strip()
     if not name:
@@ -66,16 +74,26 @@ def extract_clean_product_keyword(original_name: str) -> str:
             break
         cleaned = next_cleaned
 
-    # 3. Bỏ đơn vị hàm lượng/quy cách dư (30v, 100ml, 500mg...)
+    # 3. Bỏ đuôi tên nhà sản xuất (pt sari, v-biotech, pharma...) nếu phần còn lại >= 4 ký tự
+    no_tail = _TRAILING_COMPANY_RE.sub("", cleaned).strip(" -–|,./")
+    if len(no_tail) >= 4:
+        cleaned = no_tail
+
+    # 4. Bỏ đơn vị hàm lượng/quy cách dư (30v, 100ml, 500mg...)
     cleaned = re.sub(r"\b\d+\s*(?:viên|gói|ống|chai|lọ|hộp|tuýp|ml|mg|mcg|g|gr|kg|v|h)\b", " ", cleaned, flags=re.IGNORECASE)
     cleaned = re.sub(r"\s+", " ", cleaned).strip(" -–|,./")
 
-    # 4. Nếu còn dài > 4 từ, ưu tiên lấy 3-4 từ lõi (tên thương hiệu + dòng sản phẩm)
+    # 5. Khử từ lặp ở cuối (vd: 'Multi-opc opc' -> 'Multi-opc')
     words = cleaned.split()
-    if len(words) > 4:
-        cleaned = " ".join(words[:4])
+    if len(words) >= 2 and words[-1].lower() in words[-2].lower():
+        words = words[:-1]
 
-    return cleaned if len(cleaned) >= 3 else name[:50].strip()
+    # 6. Nếu còn dài > 4 từ, ưu tiên lấy 4 từ lõi
+    if len(words) > 4:
+        words = words[:4]
+
+    result = " ".join(words).strip()
+    return result if len(result) >= 3 else name[:50].strip()
 
 
 def _fetch_google_suggest(query: str) -> list[str]:
@@ -268,29 +286,40 @@ def run_thuocsi_batch_research(
     should_sell = 0
     consider = 0
     skip_cnt = 0
+    done_cnt = 0
 
-    for idx, prod in enumerate(picked, start=1):
+    for prod in picked:
         prod["category_tag"] = cat_tag
-        evaluated = evaluate_single_thuocsi_product(prod, use_serper=use_serper)
-        database.save_thuocsi_product(evaluated)
+        prod["stock_status"] = prod.get("status", "")
 
-        v = evaluated["verdict"]
-        if v == "NÊN BÁN":
-            should_sell += 1
-            icon = "🟢"
-        elif v == "CÂN NHẮC":
-            consider += 1
-            icon = "🟡"
-        else:
-            skip_cnt += 1
-            icon = "🔴"
+    # Quét song song 4 luồng an toàn (tăng tốc gấp 3-4 lần: 50 SP chỉ ~18 giây)
+    max_workers = min(4, max(1, len(picked)))
+    with ThreadPoolExecutor(max_workers=max_workers) as pool:
+        future_map = {
+            pool.submit(evaluate_single_thuocsi_product, prod, use_serper): prod
+            for prod in picked
+        }
+        for fut in as_completed(future_map):
+            evaluated = fut.result()
+            database.save_thuocsi_product(evaluated)
+            done_cnt += 1
 
-        print(
-            f"[{idx}/{len(picked)}] {icon} {v} ({evaluated['demand_score']}/10) | "
-            f"Từ khóa: '{evaluated['search_keyword']}' ({evaluated['suggest_count']} gợi ý) | "
-            f"Tên gốc: {evaluated['original_name'][:55]}"
-        )
-        time.sleep(0.12)
+            v = evaluated["verdict"]
+            if v == "NÊN BÁN":
+                should_sell += 1
+                icon = "🟢"
+            elif v == "CÂN NHẮC":
+                consider += 1
+                icon = "🟡"
+            else:
+                skip_cnt += 1
+                icon = "🔴"
+
+            print(
+                f"[{done_cnt}/{len(picked)}] {icon} {v} ({evaluated['demand_score']}/10) | "
+                f"Từ khóa: '{evaluated['search_keyword']}' ({evaluated['suggest_count']} gợi ý) | "
+                f"Tên gốc: {evaluated['original_name'][:55]}"
+            )
 
     print("=" * 65)
     print(

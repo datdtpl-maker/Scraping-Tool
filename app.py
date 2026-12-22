@@ -2711,14 +2711,15 @@ APP_HTML = r"""<!DOCTYPE html>
                         <button class="ts-filter-pill" data-verdict="NÊN BÁN" onclick="setThuocsiVerdictFilter('NÊN BÁN', this)">🟢 Nên Bán (<span id="tsPillSell">0</span>)</button>
                         <button class="ts-filter-pill" data-verdict="CÂN NHẮC" onclick="setThuocsiVerdictFilter('CÂN NHẮC', this)">🟡 Cân Nhắc (<span id="tsPillConsider">0</span>)</button>
                         <button class="ts-filter-pill" data-verdict="BỎ QUA" onclick="setThuocsiVerdictFilter('BỎ QUA', this)">🔴 Bỏ Qua (<span id="tsPillSkip">0</span>)</button>
+                        <button class="ts-filter-pill" data-verdict="selected" onclick="setThuocsiVerdictFilter('selected', this)">⭐ Đã Chọn (<span id="tsPillSelected">0</span>)</button>
                     </div>
                     <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-                        <select id="tsSortBy" class="form-input" onchange="renderThuocsiTable()" style="width: auto; padding: 6px 10px; font-size: 12px; font-weight: 700;">
+                        <select id="tsSortBy" class="form-input" onchange="loadThuocsiResults(1)" style="width: auto; padding: 6px 10px; font-size: 12px; font-weight: 700;">
                             <option value="score_desc">⬇️ Điểm cao nhất trước</option>
                             <option value="newest">🕒 Mới quét nhất trước</option>
                             <option value="suggest_desc">🔥 Gợi ý Google nhiều nhất</option>
                         </select>
-                        <input type="text" id="tsSearchInput" class="form-input" oninput="loadThuocsiResults()" placeholder="🔍 Tìm tên gốc, từ khóa, NCC..." style="width: 220px; padding: 6px 10px; font-size: 12px;">
+                        <input type="text" id="tsSearchInput" class="form-input" oninput="loadThuocsiResults(1)" placeholder="🔍 Tìm tên gốc, từ khóa, NCC..." style="width: 220px; padding: 6px 10px; font-size: 12px;">
                         <button class="ts-action-btn" onclick="loadThuocsiResults()">🔄 Làm mới</button>
                     </div>
                 </div>
@@ -2731,13 +2732,23 @@ APP_HTML = r"""<!DOCTYPE html>
                                 <th style="min-width: 280px;">Sản phẩm gốc Thuốc Sỉ</th>
                                 <th style="min-width: 190px;">Từ khóa & Nhu cầu</th>
                                 <th style="min-width: 260px;">Đánh giá & Gợi ý khách hay tìm</th>
-                                <th style="width: 105px; text-align: right;">Thao tác</th>
+                                <th style="width: 122px; text-align: right;">Thao tác</th>
                             </tr>
                         </thead>
                         <tbody id="tsResultsContainer">
                             <tr><td colspan="5" style="text-align:center; padding: 28px; color: var(--text-muted);">Chưa có sản phẩm nào. Bấm <b>🚀 BỐC & NGHIÊN CỨU ĐỢT TIẾP THEO</b> để bắt đầu!</td></tr>
                         </tbody>
                     </table>
+                </div>
+
+                <!-- THANH PHÂN TRANG UI (50 SP / TRANG — HỖ TRỢ FULL 7.427 SP) -->
+                <div id="tsPaginationBar" style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px; flex-wrap: wrap; gap: 8px; font-size: 12px; color: var(--text-muted);">
+                    <span id="tsPageInfo">Hiển thị 0 / 0 sản phẩm</span>
+                    <div style="display: flex; gap: 6px; align-items: center;">
+                        <button id="btnTsPrevPage" class="ts-action-btn" onclick="changeThuocsiPage(-1)">◀ Trang trước</button>
+                        <span id="tsPageNumBadge" style="font-weight: 800; color: var(--text-main); padding: 0 6px;">Trang 1 / 1</span>
+                        <button id="btnTsNextPage" class="ts-action-btn" onclick="changeThuocsiPage(1)">Trang sau ▶</button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -4774,6 +4785,9 @@ APP_HTML = r"""<!DOCTYPE html>
 
         let _tsCachedItems = [];
         let _tsTotalCatalog = 7427;
+        let _tsUiPage = 1;
+        let _tsUiTotalPages = 1;
+        const _tsUiPageSize = 50;
 
         function toggleThuocsiLog() {
             const box = document.getElementById('tsLiveLogBox');
@@ -4785,7 +4799,22 @@ APP_HTML = r"""<!DOCTYPE html>
             if (hidden) hidden.value = verdict;
             document.querySelectorAll('.ts-filter-pill').forEach(b => b.classList.remove('active'));
             if (btnEl) btnEl.classList.add('active');
-            loadThuocsiResults();
+            loadThuocsiResults(1);
+        }
+
+        function changeThuocsiPage(delta) {
+            const next = _tsUiPage + delta;
+            if (next < 1 || next > _tsUiTotalPages) return;
+            loadThuocsiResults(next);
+        }
+
+        async function toggleThuocsiSelectItem(sku, currentSelected) {
+            try {
+                await window.pywebview.api.toggle_thuocsi_selected(sku, !currentSelected);
+                await loadThuocsiResults(_tsUiPage);
+            } catch (e) {
+                alert('Lỗi cập nhật trạng thái chọn: ' + e);
+            }
         }
 
         async function pollThuocsiProgress() {
@@ -4801,7 +4830,7 @@ APP_HTML = r"""<!DOCTYPE html>
                 if (st.total_catalog > 0) {
                     _tsTotalCatalog = st.total_catalog;
                 }
-                await loadThuocsiResults();
+                await loadThuocsiResults(_tsUiPage);
                 if (!st.running) {
                     clearInterval(tsPollTimer);
                     tsPollTimer = null;
@@ -4810,19 +4839,20 @@ APP_HTML = r"""<!DOCTYPE html>
                         btn.disabled = false;
                         btn.textContent = '🚀 BỐC & NGHIÊN CỨU ĐỢT TIẾP THEO';
                     }
-                    // Thu gọn log sau khi chạy xong để bảng kết quả chiếm toàn bộ tầm mắt
                     if (logBox) logBox.style.display = 'none';
                     await refreshThuocsiAccountStatus();
                 }
             } catch (e) {}
         }
 
-        async function loadThuocsiResults() {
+        async function loadThuocsiResults(targetPage = null) {
             try {
+                if (targetPage !== null && targetPage >= 1) _tsUiPage = targetPage;
                 const catUrl = (document.getElementById('tsInputCategoryUrl')?.value || 'https://thuocsi.vn/products?tag=VDCL').trim();
                 const verdict = document.getElementById('tsFilterVerdict')?.value || 'all';
                 const search = (document.getElementById('tsSearchInput')?.value || '').trim();
-                const data = await window.pywebview.api.get_thuocsi_dashboard(catUrl, verdict, search, 200);
+                const sortBy = document.getElementById('tsSortBy')?.value || 'score_desc';
+                const data = await window.pywebview.api.get_thuocsi_dashboard(catUrl, verdict, search, _tsUiPage, _tsUiPageSize, sortBy);
                 if (!data) return;
 
                 const s = data.stats || {};
@@ -4838,11 +4868,24 @@ APP_HTML = r"""<!DOCTYPE html>
                 setTxt('tsPillSell', (s.should_sell || 0).toLocaleString());
                 setTxt('tsPillConsider', (s.consider || 0).toLocaleString());
                 setTxt('tsPillSkip', (s.skip_count || 0).toLocaleString());
+                setTxt('tsPillSelected', (s.selected_count || 0).toLocaleString());
 
                 const pct = _tsTotalCatalog > 0 ? Math.min(100, (scanned / _tsTotalCatalog) * 100) : 0;
                 const fill = document.getElementById('tsProgressBarFill');
                 if (fill) fill.style.width = Math.max(pct, scanned > 0 ? 1.5 : 0) + '%';
                 setTxt('tsCatalogBadge', `${scanned.toLocaleString()} / ${_tsTotalCatalog.toLocaleString()} SP (${pct.toFixed(1)}%)`);
+
+                const totalMatched = data.total_matched || 0;
+                _tsUiTotalPages = Math.max(1, Math.ceil(totalMatched / _tsUiPageSize));
+                if (_tsUiPage > _tsUiTotalPages) _tsUiPage = _tsUiTotalPages;
+                const startIdx = totalMatched > 0 ? ((_tsUiPage - 1) * _tsUiPageSize + 1) : 0;
+                const endIdx = Math.min(totalMatched, _tsUiPage * _tsUiPageSize);
+                setTxt('tsPageInfo', `Hiển thị ${startIdx}–${endIdx} / ${totalMatched.toLocaleString()} sản phẩm`);
+                setTxt('tsPageNumBadge', `Trang ${_tsUiPage} / ${_tsUiTotalPages}`);
+                const prevB = document.getElementById('btnTsPrevPage');
+                const nextB = document.getElementById('btnTsNextPage');
+                if (prevB) prevB.disabled = _tsUiPage <= 1;
+                if (nextB) nextB.disabled = _tsUiPage >= _tsUiTotalPages;
 
                 _tsCachedItems = data.items || [];
                 renderThuocsiTable();
@@ -4859,21 +4902,19 @@ APP_HTML = r"""<!DOCTYPE html>
                 return;
             }
 
-            const sortBy = document.getElementById('tsSortBy')?.value || 'score_desc';
-            const list = [..._tsCachedItems];
-            if (sortBy === 'score_desc') {
-                list.sort((a, b) => (b.demand_score - a.demand_score) || (b.suggest_count - a.suggest_count));
-            } else if (sortBy === 'suggest_desc') {
-                list.sort((a, b) => (b.suggest_count - a.suggest_count) || (b.demand_score - a.demand_score));
-            } else {
-                list.sort((a, b) => b.id - a.id);
-            }
-
-            container.innerHTML = list.map(it => {
+            container.innerHTML = _tsCachedItems.map(it => {
                 const v = it.verdict || 'CÂN NHẮC';
                 const vCls = v === 'NÊN BÁN' ? 'ts-verdict-sell' : (v === 'BỎ QUA' ? 'ts-verdict-skip' : 'ts-verdict-consider');
                 const vIcon = v === 'NÊN BÁN' ? '🟢' : (v === 'BỎ QUA' ? '🔴' : '🟡');
                 const aiTag = it.ai_verdict_done ? '<div style="font-size:10px; margin-top:4px; color:var(--accent-blue); font-weight:800;">🤖 AI MCP</div>' : '';
+
+                const stock = String(it.stock_status || '').toUpperCase();
+                let stockBadge = '';
+                if (stock === 'OUT_OF_STOCK' || stock === 'SUSPENDED') {
+                    stockBadge = ' <span style="font-size:10px; padding:1px 6px; border-radius:6px; background:rgba(239,68,68,0.14); color:#dc2626; font-weight:800;">Hết hàng</span>';
+                } else if (stock === 'LIMIT') {
+                    stockBadge = ' <span style="font-size:10px; padding:1px 6px; border-radius:6px; background:rgba(245,158,11,0.14); color:#d97706; font-weight:800;">Giới hạn SL</span>';
+                }
 
                 const thumbHtml = it.image_url
                     ? `<img class="ts-thumb" src="${escapeHtml(it.image_url)}" alt="" onerror="this.style.display='none'">`
@@ -4883,6 +4924,11 @@ APP_HTML = r"""<!DOCTYPE html>
                 const barCol = v === 'NÊN BÁN' ? '#10b981' : (v === 'BỎ QUA' ? '#ef4444' : '#f59e0b');
                 const suggs = (it.suggest_samples || []).slice(0, 4).map(x => `<span class="ts-sugg-tag">${escapeHtml(x)}</span>`).join('');
                 const safeCopyName = escapeHtml(it.original_name || '').replace(/'/g, '');
+                const safeSku = escapeHtml(it.sku || '').replace(/'/g, '');
+                const isSel = !!it.is_selected;
+                const selBtnStyle = isSel
+                    ? 'background:#10b981; color:#fff; border-color:#10b981;'
+                    : '';
 
                 return `<tr>
                     <td style="vertical-align: middle;">
@@ -4896,7 +4942,7 @@ APP_HTML = r"""<!DOCTYPE html>
                         <div class="ts-prod-cell">
                             ${thumbHtml}
                             <div>
-                                <a class="ts-prod-name" href="${escapeHtml(it.product_url)}" target="_blank">${escapeHtml(it.original_name)}</a>
+                                <a class="ts-prod-name" href="${escapeHtml(it.product_url)}" target="_blank">${escapeHtml(it.original_name)}${stockBadge}</a>
                                 <div class="ts-prod-meta">
                                     🏢 ${escapeHtml(it.seller_name || 'N/A')} &nbsp;•&nbsp; 📄 Trang <b>#${it.page_number}</b><br>
                                     🔖 SKU: <code>${escapeHtml(it.sku)}</code>
@@ -4917,8 +4963,9 @@ APP_HTML = r"""<!DOCTYPE html>
                         <div style="font-size:12px; color:var(--text-main); line-height:1.4; margin-bottom:5px;">${escapeHtml(it.reason || '')}</div>
                         <div>${suggs}</div>
                     </td>
-                    <td style="text-align:right; white-space:nowrap;">
+                    <td style="text-align:right; white-space:nowrap; vertical-align: middle;">
                         <div style="display:flex; flex-direction:column; gap:5px; align-items:flex-end;">
+                            <button class="ts-action-btn" style="${selBtnStyle}" onclick="toggleThuocsiSelectItem('${safeSku}', ${isSel})">${isSel ? '✅ Đã chọn' : '⭐ Chọn bán'}</button>
                             <button class="ts-action-btn" onclick="copyTextSafe('${safeCopyName}', this)">📋 Copy tên</button>
                             <a class="ts-action-btn" href="${escapeHtml(it.product_url)}" target="_blank">🔗 Xem SP ↗</a>
                         </div>
@@ -5300,14 +5347,33 @@ class WebviewAPI:
             "last_result": getattr(self, "_ts_last_result", None),
         }
 
-    def get_thuocsi_dashboard(self, category_url="https://thuocsi.vn/products?tag=VDCL", verdict="all", search="", limit=150):
+    def toggle_thuocsi_selected(self, sku, is_selected):
+        from database import toggle_thuocsi_selected
+        return toggle_thuocsi_selected(str(sku or ""), bool(is_selected))
+
+    def get_thuocsi_dashboard(self, category_url="https://thuocsi.vn/products?tag=VDCL", verdict="all", search="", page=1, page_size=50, sort_by="score_desc"):
         from scrapers.thuocsi_client import parse_thuocsi_category
-        from database import get_thuocsi_stats, get_thuocsi_products
+        from database import get_thuocsi_stats, get_thuocsi_products, count_thuocsi_products
         cat_tag = parse_thuocsi_category(category_url).get("label", "VDCL")
+        safe_page = max(1, int(page or 1))
+        safe_size = max(10, min(int(page_size or 50), 200))
+        offset = (safe_page - 1) * safe_size
+        only_sel = (str(verdict or "").lower() == "selected")
         return {
             "category_tag": cat_tag,
             "stats": get_thuocsi_stats(category_tag=cat_tag),
-            "items": get_thuocsi_products(category_tag=cat_tag, verdict=verdict, search=search, limit=int(limit or 150)),
+            "total_matched": count_thuocsi_products(category_tag=cat_tag, verdict=verdict, search=search, only_selected=only_sel),
+            "page": safe_page,
+            "page_size": safe_size,
+            "items": get_thuocsi_products(
+                category_tag=cat_tag,
+                verdict=verdict,
+                search=search,
+                limit=safe_size,
+                only_selected=only_sel,
+                sort_by=str(sort_by or "score_desc"),
+                offset=offset,
+            ),
         }
 
     def export_thuocsi_report(self, category_url="https://thuocsi.vn/products?tag=VDCL", verdict="all"):

@@ -204,11 +204,19 @@ def init_db():
         verdict TEXT DEFAULT 'CÂN NHẮC',
         reason TEXT DEFAULT '',
         ai_verdict_done INTEGER DEFAULT 0,
+        is_selected INTEGER DEFAULT 0,
+        stock_status TEXT DEFAULT '',
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     );
     """)
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_thuocsi_cat ON thuocsi_products(category_tag);")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_thuocsi_verdict ON thuocsi_products(verdict);")
+    cursor.execute("PRAGMA table_info(thuocsi_products);")
+    ts_cols = {row[1] for row in cursor.fetchall()}
+    if "is_selected" not in ts_cols:
+        cursor.execute("ALTER TABLE thuocsi_products ADD COLUMN is_selected INTEGER DEFAULT 0;")
+    if "stock_status" not in ts_cols:
+        cursor.execute("ALTER TABLE thuocsi_products ADD COLUMN stock_status TEXT DEFAULT '';")
 
     conn.commit()
     conn.close()
@@ -959,18 +967,35 @@ def get_thuocsi_last_page(category_tag: str = "VDCL") -> int:
 
 
 def save_thuocsi_product(data: dict) -> int:
-    """Lưu kết quả nghiên cứu 1 sản phẩm Thuốc Sỉ (kèm tên gốc) vào SQLite."""
+    """Lưu kết quả nghiên cứu 1 sản phẩm Thuốc Sỉ (kèm tên gốc & trạng thái kho) vào SQLite."""
     sku = str(data.get("sku") or "").strip()
     if not sku:
         return 0
     conn = get_connection()
     cursor = conn.cursor()
     cursor.execute("""
-        INSERT OR REPLACE INTO thuocsi_products (
+        INSERT INTO thuocsi_products (
             sku, product_id, original_name, slug, product_url, seller_name, image_url,
             category_tag, page_number, search_keyword, suggest_count, commercial_suggest_count,
-            suggest_samples_json, serp_count, serp_snippets_json, demand_score, verdict, reason, ai_verdict_done
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            suggest_samples_json, serp_count, serp_snippets_json, demand_score, verdict, reason,
+            ai_verdict_done, is_selected, stock_status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(sku) DO UPDATE SET
+            original_name=excluded.original_name,
+            product_url=excluded.product_url,
+            seller_name=excluded.seller_name,
+            image_url=excluded.image_url,
+            page_number=excluded.page_number,
+            search_keyword=excluded.search_keyword,
+            suggest_count=excluded.suggest_count,
+            commercial_suggest_count=excluded.commercial_suggest_count,
+            suggest_samples_json=excluded.suggest_samples_json,
+            serp_count=excluded.serp_count,
+            serp_snippets_json=excluded.serp_snippets_json,
+            demand_score=excluded.demand_score,
+            verdict=excluded.verdict,
+            reason=excluded.reason,
+            stock_status=excluded.stock_status
     """, (
         sku,
         int(data.get("product_id") or 0),
@@ -991,11 +1016,27 @@ def save_thuocsi_product(data: dict) -> int:
         str(data.get("verdict") or "CÂN NHẮC").strip(),
         str(data.get("reason") or "").strip(),
         int(data.get("ai_verdict_done") or 0),
+        int(data.get("is_selected") or 0),
+        str(data.get("stock_status") or data.get("status") or "").strip(),
     ))
     rid = cursor.lastrowid
     conn.commit()
     conn.close()
     return int(rid)
+
+
+def toggle_thuocsi_selected(sku: str, is_selected: bool) -> bool:
+    """Đánh dấu / bỏ đánh dấu ⭐ Đã Chọn Đăng Bán cho 1 sản phẩm Thuốc Sỉ."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        "UPDATE thuocsi_products SET is_selected = ? WHERE sku = ?",
+        (1 if is_selected else 0, str(sku or "").strip()),
+    )
+    ok = cursor.rowcount > 0
+    conn.commit()
+    conn.close()
+    return ok
 
 
 def update_thuocsi_ai_verdict(sku: str, verdict: str, demand_score: float, reason: str) -> bool:
@@ -1018,8 +1059,11 @@ def get_thuocsi_products(
     search: str = "",
     limit: int = 100,
     only_unreviewed: bool = False,
+    only_selected: bool = False,
+    sort_by: str = "score_desc",
+    offset: int = 0,
 ) -> list[dict]:
-    """Lấy danh sách sản phẩm Thuốc Sỉ đã nghiên cứu (sắp xếp theo mới nhất / điểm cao)."""
+    """Lấy danh sách sản phẩm Thuốc Sỉ đã nghiên cứu hỗ trợ phân trang, lọc Đã Chọn và sắp xếp."""
     conn = get_connection()
     cursor = conn.cursor()
     clauses = []
@@ -1028,9 +1072,11 @@ def get_thuocsi_products(
     if category_tag and category_tag.strip() and category_tag.strip().lower() != "all":
         clauses.append("category_tag = ?")
         params.append(category_tag.strip())
-    if verdict and verdict.strip() and verdict.strip().lower() != "all":
+    if verdict and verdict.strip() and verdict.strip().lower() not in ("all", "selected"):
         clauses.append("verdict = ?")
         params.append(verdict.strip())
+    if only_selected or (verdict and verdict.strip().lower() == "selected"):
+        clauses.append("is_selected = 1")
     if search and search.strip():
         like = f"%{search.strip()}%"
         clauses.append("(original_name LIKE ? OR search_keyword LIKE ? OR seller_name LIKE ? OR sku LIKE ?)")
@@ -1039,9 +1085,17 @@ def get_thuocsi_products(
         clauses.append("ai_verdict_done = 0")
 
     where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
-    params.append(max(1, min(int(limit), 500)))
+    order_map = {
+        "score_desc": "demand_score DESC, suggest_count DESC, id DESC",
+        "suggest_desc": "suggest_count DESC, demand_score DESC, id DESC",
+        "newest": "id DESC",
+    }
+    order_sql = order_map.get(sort_by, "demand_score DESC, suggest_count DESC, id DESC")
+    safe_limit = max(1, min(int(limit), 5000))
+    safe_offset = max(0, int(offset))
+    params.extend([safe_limit, safe_offset])
     cursor.execute(
-        f"SELECT * FROM thuocsi_products {where_sql} ORDER BY id DESC LIMIT ?",
+        f"SELECT * FROM thuocsi_products {where_sql} ORDER BY {order_sql} LIMIT ? OFFSET ?",
         params,
     )
     rows = cursor.fetchall()
@@ -1059,8 +1113,33 @@ def get_thuocsi_products(
     return out
 
 
+def count_thuocsi_products(category_tag: str = "", verdict: str = "", search: str = "", only_selected: bool = False) -> int:
+    """Đếm tổng số bản ghi khớp bộ lọc để phân trang UI chính xác cho toàn bộ 7.427+ sản phẩm."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    clauses = []
+    params: list = []
+    if category_tag and category_tag.strip() and category_tag.strip().lower() != "all":
+        clauses.append("category_tag = ?")
+        params.append(category_tag.strip())
+    if verdict and verdict.strip() and verdict.strip().lower() not in ("all", "selected"):
+        clauses.append("verdict = ?")
+        params.append(verdict.strip())
+    if only_selected or (verdict and verdict.strip().lower() == "selected"):
+        clauses.append("is_selected = 1")
+    if search and search.strip():
+        like = f"%{search.strip()}%"
+        clauses.append("(original_name LIKE ? OR search_keyword LIKE ? OR seller_name LIKE ? OR sku LIKE ?)")
+        params.extend([like, like, like, like])
+    where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    cursor.execute(f"SELECT COUNT(*) FROM thuocsi_products {where_sql}", params)
+    cnt = int(cursor.fetchone()[0] or 0)
+    conn.close()
+    return cnt
+
+
 def get_thuocsi_stats(category_tag: str = "VDCL") -> dict:
-    """Thống kê tiến độ quét Thuốc Sỉ: đã quét bao nhiêu SP, bao nhiêu NÊN BÁN / CÂN NHẮC / BỎ QUA, đang ở trang mấy."""
+    """Thống kê tiến độ quét Thuốc Sỉ: tổng quét, NÊN BÁN / CÂN NHẮC / BỎ QUA, Đã chọn đăng bán, trang hiện tại."""
     conn = get_connection()
     cursor = conn.cursor()
     tag = (category_tag or "VDCL").strip()
@@ -1071,6 +1150,7 @@ def get_thuocsi_stats(category_tag: str = "VDCL") -> dict:
                 SUM(CASE WHEN verdict = 'NÊN BÁN' THEN 1 ELSE 0 END) as should_sell,
                 SUM(CASE WHEN verdict = 'CÂN NHẮC' THEN 1 ELSE 0 END) as consider,
                 SUM(CASE WHEN verdict = 'BỎ QUA' THEN 1 ELSE 0 END) as skip_count,
+                SUM(CASE WHEN is_selected = 1 THEN 1 ELSE 0 END) as selected_count,
                 SUM(CASE WHEN ai_verdict_done = 0 THEN 1 ELSE 0 END) as pending_ai,
                 COALESCE(MAX(page_number), 0) as max_page
             FROM thuocsi_products
@@ -1083,6 +1163,7 @@ def get_thuocsi_stats(category_tag: str = "VDCL") -> dict:
                 SUM(CASE WHEN verdict = 'NÊN BÁN' THEN 1 ELSE 0 END) as should_sell,
                 SUM(CASE WHEN verdict = 'CÂN NHẮC' THEN 1 ELSE 0 END) as consider,
                 SUM(CASE WHEN verdict = 'BỎ QUA' THEN 1 ELSE 0 END) as skip_count,
+                SUM(CASE WHEN is_selected = 1 THEN 1 ELSE 0 END) as selected_count,
                 SUM(CASE WHEN ai_verdict_done = 0 THEN 1 ELSE 0 END) as pending_ai,
                 COALESCE(MAX(page_number), 0) as max_page
             FROM thuocsi_products
@@ -1094,6 +1175,7 @@ def get_thuocsi_stats(category_tag: str = "VDCL") -> dict:
         "should_sell": int(row["should_sell"] or 0),
         "consider": int(row["consider"] or 0),
         "skip_count": int(row["skip_count"] or 0),
+        "selected_count": int(row["selected_count"] or 0),
         "pending_ai": int(row["pending_ai"] or 0),
         "max_page": int(row["max_page"] or 0),
     }
@@ -1114,27 +1196,35 @@ def reset_thuocsi_category(category_tag: str = "VDCL") -> int:
 
 
 def export_thuocsi_csv(category_tag: str = "VDCL", verdict: str = "") -> dict:
-    """Xuất báo cáo sản phẩm Thuốc Sỉ kèm TÊN GỐC và kết luận NÊN BÁN ra CSV/Excel."""
+    """Xuất báo cáo sản phẩm Thuốc Sỉ kèm TÊN GỐC, trạng thái Đã Chọn và kết luận NÊN BÁN ra CSV/Excel."""
     export_dir = Path(BASE_DIR) / "Bao_Cao_Xuat"
     export_dir.mkdir(parents=True, exist_ok=True)
     now_str = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
     tag_clean = re.sub(r"[^\w-]", "", category_tag or "VDCL") or "VDCL"
-    filename = f"ThuocSi_{tag_clean}_{now_str}.csv"
+    suffix = "_DaChon" if (verdict or "").lower() == "selected" else ""
+    filename = f"ThuocSi_{tag_clean}{suffix}_{now_str}.csv"
     full_path = export_dir / filename
 
-    items = get_thuocsi_products(category_tag=category_tag, verdict=verdict, limit=5000)
+    items = get_thuocsi_products(
+        category_tag=category_tag,
+        verdict=verdict,
+        only_selected=((verdict or "").lower() == "selected"),
+        limit=5000,
+    )
     with open(full_path, "w", newline="", encoding="utf-8-sig") as f:
         writer = csv.writer(f)
         writer.writerow([
-            "Kết Luận", "Điểm Nhu Cầu (1-10)", "Tên Gốc Thuốc Sỉ", "SKU", "Nhà Cung Cấp",
-            "Từ Khóa Nghiên Cứu", "Gợi Ý Google (Tổng)", "Gợi Ý Mua Hàng", "Lý Do Đánh Giá",
-            "Trang #", "Link Sản Phẩm Thuốc Sỉ", "Ngày Quét"
+            "Đã Chọn Đăng Bán", "Kết Luận", "Điểm Nhu Cầu (1-10)", "Tên Gốc Thuốc Sỉ", "Trạng Thái Kho",
+            "SKU", "Nhà Cung Cấp", "Từ Khóa Nghiên Cứu", "Gợi Ý Google (Tổng)", "Gợi Ý Mua Hàng",
+            "Lý Do Đánh Giá", "Trang #", "Link Sản Phẩm Thuốc Sỉ", "Ngày Quét"
         ])
         for it in items:
             writer.writerow([
+                "ĐÃ CHỌN" if it.get("is_selected") else "",
                 it.get("verdict", ""),
                 it.get("demand_score", 0),
                 it.get("original_name", ""),
+                it.get("stock_status", ""),
                 it.get("sku", ""),
                 it.get("seller_name", ""),
                 it.get("search_keyword", ""),
