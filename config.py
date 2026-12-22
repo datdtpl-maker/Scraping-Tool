@@ -41,6 +41,35 @@ AI_ANALYSIS_MODE = appdata_settings.get("ai_mode") or os.getenv("AI_ANALYSIS_MOD
 # Serper.dev API Configuration (Top 5 Google SERP & Thẩm định đối thủ)
 SERPER_API_KEY = appdata_settings.get("serper_key") or os.getenv("SERPER_API_KEY", "")
 
+# Thuocsi.vn (Buymed) Account Configuration (Lưu cục bộ AppData/.env, KHÔNG push Git)
+THUOCSI_USERNAME = appdata_settings.get("thuocsi_username") or os.getenv("THUOCSI_USERNAME", "")
+THUOCSI_PASSWORD = appdata_settings.get("thuocsi_password") or os.getenv("THUOCSI_PASSWORD", "")
+THUOCSI_TOKEN = appdata_settings.get("thuocsi_token") or os.getenv("THUOCSI_TOKEN", "")
+
+def save_thuocsi_config(username=None, password=None, token=None):
+    """Lưu thông tin đăng nhập & token Thuocsi.vn cục bộ vào AppData settings.json và .env."""
+    global THUOCSI_USERNAME, THUOCSI_PASSWORD, THUOCSI_TOKEN, appdata_settings
+    if username is not None:
+        THUOCSI_USERNAME = str(username).strip()
+        appdata_settings["thuocsi_username"] = THUOCSI_USERNAME
+        os.environ["THUOCSI_USERNAME"] = THUOCSI_USERNAME
+    if password is not None:
+        THUOCSI_PASSWORD = str(password).strip()
+        appdata_settings["thuocsi_password"] = THUOCSI_PASSWORD
+        os.environ["THUOCSI_PASSWORD"] = THUOCSI_PASSWORD
+    if token is not None:
+        THUOCSI_TOKEN = str(token).strip()
+        appdata_settings["thuocsi_token"] = THUOCSI_TOKEN
+        os.environ["THUOCSI_TOKEN"] = THUOCSI_TOKEN
+
+    try:
+        with open(SETTINGS_JSON, "w", encoding="utf-8") as f:
+            json.dump(appdata_settings, f, ensure_ascii=False, indent=2)
+    except Exception as e:
+        print(f"[!] Lỗi ghi {SETTINGS_JSON}: {e}")
+
+    return True
+
 def save_env_config(gemini_key=None, gemini_model=None, serper_key=None, ai_mode=None):
     """Lưu cài đặt vĩnh viễn vào User AppData và file .env, cập nhật biến môi trường."""
     global GEMINI_API_KEY, GEMINI_MODEL, SERPER_API_KEY, AI_ANALYSIS_MODE, appdata_settings

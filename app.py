@@ -1974,6 +1974,9 @@ APP_HTML = r"""<!DOCTYPE html>
             <button id="nav-btn-review" class="nav-btn" onclick="switchTab('review')">
                 <span class="tab-icon">🛡️</span> <span class="tab-label">Soi Review</span>
             </button>
+            <button id="nav-btn-thuocsi" class="nav-btn" onclick="switchTab('thuocsi')">
+                <span class="tab-icon">💊</span> <span class="tab-label">Thuốc Sỉ</span>
+            </button>
             <button id="nav-btn-settings" class="nav-btn" onclick="switchTab('settings')">
                 <span class="tab-icon">⚙️</span> <span class="tab-label">Cài Đặt</span>
             </button>
@@ -2394,6 +2397,123 @@ APP_HTML = r"""<!DOCTYPE html>
             </div>
         </div>
 
+        <!-- TAB 5: NGHIÊN CỨU TỪ KHÓA SẢN PHẨM THUỐC SỈ (THUOCSI.VN REALTIME + AUTO-RELOGIN) -->
+        <div id="tab-thuocsi" class="tab-pane">
+            <!-- HÀNG CHỈ SỐ TIẾN ĐỘ QUÉT -->
+            <div class="metrics-grid" style="grid-template-columns: repeat(5, 1fr); margin-bottom: 14px;">
+                <div class="metric-card">
+                    <div class="metric-header"><span class="metric-label">Đã Quét (Không Trùng)</span><span class="metric-icon">📦</span></div>
+                    <div id="tsScanned" class="metric-value">0</div>
+                </div>
+                <div class="metric-card gold">
+                    <div class="metric-header"><span class="metric-label">🟢 Nên Bán</span><span class="metric-icon">💰</span></div>
+                    <div id="tsShouldSell" class="metric-value" style="color: #10b981;">0</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-header"><span class="metric-label">🟡 Cân Nhắc</span><span class="metric-icon">⚖️</span></div>
+                    <div id="tsConsider" class="metric-value" style="color: #f59e0b;">0</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-header"><span class="metric-label">🔴 Bỏ Qua</span><span class="metric-icon">⛔</span></div>
+                    <div id="tsSkip" class="metric-value" style="color: #ef4444;">0</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-header"><span class="metric-label">Trang Đang Quét</span><span class="metric-icon">📄</span></div>
+                    <div id="tsPage" class="metric-value" style="color: var(--accent-blue);">#1</div>
+                </div>
+            </div>
+
+            <!-- BẢNG ĐIỀU KHIỂN BỐC SẢN PHẨM & ĐĂNG NHẬP THUỐC SỈ -->
+            <div class="control-card" style="margin-bottom: 14px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                        <span style="font-size: 18px;">💊</span>
+                        <span style="font-weight: 800; font-size: 14px; color: var(--primary);">NGHIÊN CỨU TỪ KHÓA SẢN PHẨM THUỐC SỈ (THUOCSI.VN REALTIME)</span>
+                        <span id="tsCatalogBadge" class="prompt-badge" style="background: rgba(56, 189, 248, 0.14); color: var(--accent-blue); border: 1px solid rgba(56, 189, 248, 0.35);">Danh mục: VDCL</span>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                        <span id="tsAuthStatus" style="font-size: 11.5px; padding: 4px 10px; border-radius: 16px; background: rgba(16,185,129,0.12); color: var(--primary); font-weight: 700;">🔐 Đang kiểm tra tài khoản...</span>
+                        <button class="btn btn-secondary" onclick="toggleThuocsiLoginBox()" style="width: auto; font-size: 11.5px; padding: 5px 10px; font-weight: 700;">🔑 Đăng Nhập / Đổi TK</button>
+                    </div>
+                </div>
+
+                <!-- FORM ĐĂNG NHẬP THUỐC SỈ (LƯU CỤC BỘ + TỰ LOGIN LẠI KHI BỊ OUT) -->
+                <div id="tsLoginBox" style="display: none; background: var(--bg-input); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin-bottom: 12px;">
+                    <div style="font-size: 12px; font-weight: 800; color: var(--primary); margin-bottom: 8px;">🔐 ĐĂNG NHẬP TÀI KHOẢN THUOCSI.VN (Hệ thống tự động login lại nếu phiên bị out)</div>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; align-items: end;">
+                        <div class="form-group" style="margin: 0;">
+                            <label style="font-size: 11.5px; font-weight: 700;">Số điện thoại / Tài khoản:</label>
+                            <input type="text" id="tsInputUser" class="form-input" placeholder="0333630635">
+                        </div>
+                        <div class="form-group" style="margin: 0;">
+                            <label style="font-size: 11.5px; font-weight: 700;">Mật khẩu:</label>
+                            <input type="password" id="tsInputPass" class="form-input" placeholder="Nhập mật khẩu Thuốc Sỉ">
+                        </div>
+                        <button id="btnTsLogin" class="btn btn-primary" onclick="loginThuocsiNow()" style="font-weight: 800;">🔑 Đăng Nhập & Lưu Phiên</button>
+                    </div>
+                </div>
+
+                <!-- CẤU HÌNH DANH MỤC & SỐ LƯỢNG BỐC MỖI ĐỢT -->
+                <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 12px; margin-bottom: 12px;">
+                    <div class="form-group" style="margin: 0;">
+                        <label style="font-size: 12px; font-weight: 700;">🔗 Link Danh Mục Thuốc Sỉ (Mặc định: Thực Phẩm Chức Năng `tag=VDCL`):</label>
+                        <input type="text" id="tsInputCategoryUrl" class="form-input" value="https://thuocsi.vn/products?tag=VDCL" placeholder="https://thuocsi.vn/products?tag=VDCL">
+                    </div>
+                    <div class="form-group" style="margin: 0;">
+                        <label style="font-size: 12px; font-weight: 700;">🎯 Số sản phẩm bốc mới mỗi đợt (Không trùng):</label>
+                        <select id="tsSelectBatchSize" class="form-input form-select-styled">
+                            <option value="10">10 sản phẩm mới / đợt (Nhanh ~15s)</option>
+                            <option value="20" selected>20 sản phẩm mới / đợt (Khuyên dùng ~30s)</option>
+                            <option value="30">30 sản phẩm mới / đợt (~45s)</option>
+                            <option value="50">50 sản phẩm mới / đợt (~75s)</option>
+                            <option value="100">100 sản phẩm mới / đợt (Quét sâu)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+                    <button id="btnStartThuocsi" class="btn btn-primary" onclick="startThuocsiBatchScan()" style="width: auto; padding: 10px 20px; font-weight: 800;">
+                        🚀 BỐC & NGHIÊN CỨU ĐỢT TIẾP THEO
+                    </button>
+                    <button class="btn btn-secondary" onclick="exportThuocsiCsvNow()" style="width: auto; font-weight: 700; color: var(--primary); border-color: rgba(16,185,129,0.4);">
+                        📥 Xuất Excel/CSV (Kèm Tên Gốc)
+                    </button>
+                    <button class="btn btn-secondary" onclick="copyThuocsiMcpCmd(this)" style="width: auto; font-weight: 700; color: var(--accent-blue); border-color: rgba(56,189,248,0.4);">
+                        📋 Copy Lệnh AI Thẩm Định Sâu (MCP)
+                    </button>
+                    <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; cursor: pointer;">
+                        <input type="checkbox" id="tsChkSerper" style="width: 15px; height: 15px;"> Quét thêm Serper SERP
+                    </label>
+                    <button class="btn btn-secondary" onclick="resetThuocsiCategoryNow()" style="width: auto; margin-left: auto; font-size: 11.5px; color: var(--danger); border-color: rgba(239,68,68,0.35);">
+                        🗑️ Reset Quét Lại Từ Trang 1
+                    </button>
+                </div>
+
+                <!-- LOG TIẾN ĐỘ REALTIME -->
+                <div id="tsLiveLogBox" style="display: none; margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--bg-input); border: 1px solid var(--border); font-family: Consolas, monospace; font-size: 11.5px; max-height: 150px; overflow-y: auto; white-space: pre-wrap; color: var(--text-main);"></div>
+            </div>
+
+            <!-- DANH SÁCH KẾT QUẢ SẢN PHẨM ĐÃ NGHIÊN CỨU (KÈM TÊN GỐC THUỐC SỈ) -->
+            <div class="control-card">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+                    <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                        <span style="font-weight: 800; font-size: 13.5px;">📊 KẾT QUẢ NGHIÊN CỨU SẢN PHẨM THUỐC SỈ:</span>
+                        <select id="tsFilterVerdict" class="form-input" onchange="loadThuocsiResults()" style="width: auto; min-width: 150px; padding: 5px 10px; font-size: 12px;">
+                            <option value="all">Tất cả kết luận</option>
+                            <option value="NÊN BÁN">🟢 NÊN BÁN</option>
+                            <option value="CÂN NHẮC">🟡 CÂN NHẮC</option>
+                            <option value="BỎ QUA">🔴 BỎ QUA</option>
+                        </select>
+                        <input type="text" id="tsSearchInput" class="form-input" oninput="loadThuocsiResults()" placeholder="Tìm theo tên gốc, từ khóa, NCC..." style="width: 220px; padding: 5px 10px; font-size: 12px;">
+                    </div>
+                    <button class="btn btn-secondary" onclick="loadThuocsiResults()" style="width: auto; font-size: 11.5px; padding: 5px 12px; font-weight: 700;">🔄 Làm Mới</button>
+                </div>
+                <div id="tsResultsContainer" style="display: flex; flex-direction: column; gap: 8px; max-height: 520px; overflow-y: auto;">
+                    <div style="font-size: 12.5px; color: var(--text-muted);">Chưa có sản phẩm Thuốc Sỉ nào được quét. Hãy bấm "🚀 BỐC & NGHIÊN CỨU ĐỢT TIẾP THEO" để bắt đầu từ Trang 1!</div>
+                </div>
+            </div>
+        </div>
+
         <div id="tab-settings" class="tab-pane">
             <div class="settings-card">
                 <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 12px;">
@@ -2759,6 +2879,8 @@ APP_HTML = r"""<!DOCTYPE html>
                     loadTopics().then(() => loadOpportunities()).catch(err => console.error(err));
                 } else if (tabId === 'review') {
                     loadReviewHistory();
+                } else if (tabId === 'thuocsi') {
+                    initThuocsiTab();
                 }
             } catch (err) {
                 console.error('Error switching tab:', err);
@@ -4324,6 +4446,214 @@ APP_HTML = r"""<!DOCTYPE html>
             }
         }
 
+        // ============================================================
+        // TAB 5: NGHIÊN CỨU TỪ KHÓA SẢN PHẨM THUỐC SỈ (THUOCSI.VN)
+        // ============================================================
+        let tsPollTimer = null;
+
+        async function initThuocsiTab() {
+            await refreshThuocsiAccountStatus();
+            await loadThuocsiResults();
+        }
+
+        function toggleThuocsiLoginBox() {
+            const box = document.getElementById('tsLoginBox');
+            if (box) box.style.display = (box.style.display === 'none' ? 'block' : 'none');
+        }
+
+        async function refreshThuocsiAccountStatus() {
+            try {
+                const st = await window.pywebview.api.get_thuocsi_account_status();
+                const badge = document.getElementById('tsAuthStatus');
+                if (!badge || !st) return;
+                if (st.username) {
+                    const uEl = document.getElementById('tsInputUser');
+                    if (uEl && !uEl.value) uEl.value = st.username;
+                }
+                if (st.has_token && st.username) {
+                    badge.textContent = `🟢 Đã đăng nhập: ${st.username} (Auto-Relogin ON)`;
+                    badge.style.color = '#059669';
+                    badge.style.background = 'rgba(16,185,129,0.14)';
+                } else if (st.username) {
+                    badge.textContent = `🟡 Đã lưu TK ${st.username} (Sẽ tự đăng nhập khi quét)`;
+                    badge.style.color = '#d97706';
+                    badge.style.background = 'rgba(245,158,11,0.14)';
+                } else {
+                    badge.textContent = '🔴 Chưa đăng nhập Thuốc Sỉ';
+                    badge.style.color = '#dc2626';
+                    badge.style.background = 'rgba(239,68,68,0.14)';
+                }
+            } catch (e) {}
+        }
+
+        async function loginThuocsiNow() {
+            const u = (document.getElementById('tsInputUser').value || '').trim();
+            const p = (document.getElementById('tsInputPass').value || '').trim();
+            if (!u || !p) {
+                alert('Vui lòng nhập đầy đủ Số điện thoại và Mật khẩu Thuốc Sỉ!');
+                return;
+            }
+            const btn = document.getElementById('btnTsLogin');
+            btn.disabled = true;
+            btn.textContent = '⏳ Đang đăng nhập...';
+            try {
+                const res = await window.pywebview.api.login_thuocsi_account(u, p);
+                if (res && res.success) {
+                    alert('✅ ' + (res.message || 'Đăng nhập Thuốc Sỉ thành công!'));
+                    document.getElementById('tsLoginBox').style.display = 'none';
+                    await refreshThuocsiAccountStatus();
+                } else {
+                    alert('❌ ' + ((res && res.error) || 'Đăng nhập thất bại!'));
+                }
+            } catch (err) {
+                alert('Lỗi đăng nhập Thuốc Sỉ: ' + err);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '🔑 Đăng Nhập & Lưu Phiên';
+            }
+        }
+
+        async function startThuocsiBatchScan() {
+            const catUrl = (document.getElementById('tsInputCategoryUrl').value || 'https://thuocsi.vn/products?tag=VDCL').trim();
+            const batchSize = parseInt(document.getElementById('tsSelectBatchSize').value || '20', 10);
+            const useSerper = document.getElementById('tsChkSerper').checked;
+
+            const btn = document.getElementById('btnStartThuocsi');
+            btn.disabled = true;
+            btn.textContent = `⏳ Đang bốc ${batchSize} SP mới...`;
+            const logBox = document.getElementById('tsLiveLogBox');
+            if (logBox) {
+                logBox.style.display = 'block';
+                logBox.textContent = '🚀 Đang kết nối Thuốc Sỉ & khởi động đợt quét mới...\n';
+            }
+
+            try {
+                const started = await window.pywebview.api.start_thuocsi_batch(catUrl, batchSize, useSerper);
+                if (!started || !started.success) {
+                    alert((started && started.error) || 'Không thể khởi chạy đợt quét Thuốc Sỉ.');
+                    btn.disabled = false;
+                    btn.textContent = '🚀 BỐC & NGHIÊN CỨU ĐỢT TIẾP THEO';
+                    return;
+                }
+                if (tsPollTimer) clearInterval(tsPollTimer);
+                tsPollTimer = setInterval(pollThuocsiProgress, 1200);
+            } catch (err) {
+                alert('Lỗi chạy quét Thuốc Sỉ: ' + err);
+                btn.disabled = false;
+                btn.textContent = '🚀 BỐC & NGHIÊN CỨU ĐỢT TIẾP THEO';
+            }
+        }
+
+        async function pollThuocsiProgress() {
+            try {
+                const st = await window.pywebview.api.get_thuocsi_run_status();
+                const logBox = document.getElementById('tsLiveLogBox');
+                if (logBox && Array.isArray(st.logs)) {
+                    logBox.textContent = st.logs.join('\n');
+                    logBox.scrollTop = logBox.scrollHeight;
+                }
+                if (st.total_catalog > 0) {
+                    const b = document.getElementById('tsCatalogBadge');
+                    if (b) b.textContent = `Tổng kho Thuốc Sỉ: ${st.total_catalog.toLocaleString()} SP`;
+                }
+                await loadThuocsiResults();
+                if (!st.running) {
+                    clearInterval(tsPollTimer);
+                    tsPollTimer = null;
+                    const btn = document.getElementById('btnStartThuocsi');
+                    if (btn) {
+                        btn.disabled = false;
+                        btn.textContent = '🚀 BỐC & NGHIÊN CỨU ĐỢT TIẾP THEO';
+                    }
+                    await refreshThuocsiAccountStatus();
+                }
+            } catch (e) {}
+        }
+
+        async function loadThuocsiResults() {
+            try {
+                const catUrl = (document.getElementById('tsInputCategoryUrl')?.value || 'https://thuocsi.vn/products?tag=VDCL').trim();
+                const verdict = document.getElementById('tsFilterVerdict')?.value || 'all';
+                const search = (document.getElementById('tsSearchInput')?.value || '').trim();
+                const data = await window.pywebview.api.get_thuocsi_dashboard(catUrl, verdict, search, 150);
+                if (!data) return;
+
+                const s = data.stats || {};
+                const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+                setTxt('tsScanned', (s.total_scanned || 0).toLocaleString());
+                setTxt('tsShouldSell', (s.should_sell || 0).toLocaleString());
+                setTxt('tsConsider', (s.consider || 0).toLocaleString());
+                setTxt('tsSkip', (s.skip_count || 0).toLocaleString());
+                setTxt('tsPage', '#' + (s.max_page || 1));
+
+                const items = data.items || [];
+                const container = document.getElementById('tsResultsContainer');
+                if (!container) return;
+                if (items.length === 0) {
+                    container.innerHTML = '<div style="font-size:12.5px; color:var(--text-muted);">Chưa có sản phẩm nào khớp bộ lọc. Hãy bấm "🚀 BỐC & NGHIÊN CỨU ĐỢT TIẾP THEO"!</div>';
+                    return;
+                }
+
+                container.innerHTML = items.map(it => {
+                    const v = it.verdict || 'CÂN NHẮC';
+                    const col = v === 'NÊN BÁN' ? '#10b981' : (v === 'BỎ QUA' ? '#ef4444' : '#f59e0b');
+                    const bg = v === 'NÊN BÁN' ? 'rgba(16,185,129,0.12)' : (v === 'BỎ QUA' ? 'rgba(239,68,68,0.10)' : 'rgba(245,158,11,0.12)');
+                    const suggs = (it.suggest_samples || []).slice(0, 5).map(x => `<span style="font-size:11px; padding:2px 7px; border-radius:10px; background:var(--bg-card); border:1px solid var(--border);">${escapeHtml(x)}</span>`).join(' ');
+                    const aiTag = it.ai_verdict_done ? '<span style="font-size:10.5px; padding:2px 7px; border-radius:10px; background:rgba(56,189,248,0.16); color:var(--accent-blue); font-weight:700;">🤖 AI MCP Đã Duyệt</span>' : '';
+
+                    return `<div style="padding:12px 14px; border-radius:10px; background:var(--bg-input); border-left:4px solid ${col}; border-top:1px solid var(--border); border-right:1px solid var(--border); border-bottom:1px solid var(--border);">
+                        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap;">
+                            <div style="flex:1; min-width:260px;">
+                                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                                    <span style="font-weight:900; font-size:12px; color:${col}; background:${bg}; padding:3px 9px; border-radius:8px; border:1px solid ${col};">${escapeHtml(v)} (${it.demand_score}/10)</span>
+                                    <a href="${escapeHtml(it.product_url)}" target="_blank" style="font-weight:800; font-size:13.5px; color:var(--text-main); text-decoration:none;">${escapeHtml(it.original_name)} ↗</a>
+                                    ${aiTag}
+                                </div>
+                                <div style="font-size:11.5px; color:var(--text-muted); margin-top:4px;">
+                                    🔍 Từ khóa: <b style="color:var(--accent-blue);">${escapeHtml(it.search_keyword)}</b> • Gợi ý Google: <b>${it.suggest_count}</b> (Mua/Giá: <b>${it.commercial_suggest_count}</b>) • NCC: <b>${escapeHtml(it.seller_name || 'N/A')}</b> • Trang <b>#${it.page_number}</b> • SKU: <code>${escapeHtml(it.sku)}</code>
+                                </div>
+                                <div style="font-size:12px; color:var(--text-main); margin-top:5px;">${escapeHtml(it.reason || '')}</div>
+                                ${suggs ? `<div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:6px;">${suggs}</div>` : ''}
+                            </div>
+                        </div>
+                    </div>`;
+                }).join('');
+            } catch (e) {
+                console.error('Lỗi tải kết quả Thuốc Sỉ:', e);
+            }
+        }
+
+        async function exportThuocsiCsvNow() {
+            const catUrl = (document.getElementById('tsInputCategoryUrl').value || 'https://thuocsi.vn/products?tag=VDCL').trim();
+            const verdict = document.getElementById('tsFilterVerdict').value || 'all';
+            try {
+                const res = await window.pywebview.api.export_thuocsi_report(catUrl, verdict);
+                if (res && res.filename) {
+                    const a = document.createElement('a');
+                    a.href = '/api/download/' + encodeURIComponent(res.filename);
+                    a.download = res.filename;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    alert(`✅ Đã xuất ${res.count} sản phẩm Thuốc Sỉ ra file ${res.filename}!`);
+                }
+            } catch (err) {
+                alert('Lỗi xuất CSV Thuốc Sỉ: ' + err);
+            }
+        }
+
+        function copyThuocsiMcpCmd(btnEl) {
+            const cmd = 'Dùng MCP keyword-hunter gọi hunter_query_thuocsi_products(only_unreviewed=true, limit=30) để đọc các sản phẩm Thuốc Sỉ vừa bốc kèm tên gốc và gợi ý Google, đánh giá sâu nhu cầu thị trường/biên lợi nhuận rồi chốt NÊN BÁN / CÂN NHẮC / BỎ QUA và gọi hunter_submit_thuocsi_verdicts lưu ngược về Web.';
+            copyTextSafe(cmd, btnEl);
+        }
+
+        async function resetThuocsiCategoryNow() {
+            const catUrl = (document.getElementById('tsInputCategoryUrl').value || 'https://thuocsi.vn/products?tag=VDCL').trim();
+            if (!confirm('Xóa toàn bộ lịch sử sản phẩm đã quét trong danh mục này để quét lại từ Trang 1?')) return;
+            await window.pywebview.api.reset_thuocsi_data(catUrl);
+            await loadThuocsiResults();
+        }
+
         if (document.readyState === 'loading') {
             document.addEventListener('DOMContentLoaded', () => { startApp(); loadMcpEndpointInfo(); });
         } else {
@@ -4591,6 +4921,102 @@ class WebviewAPI:
     def delete_review_audit(self, audit_id):
         from database import delete_review_audit
         return delete_review_audit(int(audit_id))
+
+    # ============================================================
+    # API NGHIÊN CỨU TỪ KHÓA SẢN PHẨM THUỐC SỈ (THUOCSI.VN)
+    # ============================================================
+    def get_thuocsi_account_status(self):
+        return {
+            "username": getattr(config, "THUOCSI_USERNAME", ""),
+            "has_token": bool(getattr(config, "THUOCSI_TOKEN", "")),
+        }
+
+    def login_thuocsi_account(self, username, password):
+        from scrapers.thuocsi_client import ThuocsiClient
+        client = ThuocsiClient()
+        return client.login(username=str(username or ""), password=str(password or ""))
+
+    def start_thuocsi_batch(self, category_url="https://thuocsi.vn/products?tag=VDCL", batch_size=20, use_serper=False):
+        if getattr(self, "_ts_running", False):
+            return {"success": False, "error": "Đang có 1 đợt bốc sản phẩm Thuốc Sỉ chạy ngầm. Vui lòng đợi hoàn tất!"}
+
+        self._ts_running = True
+        self._ts_logs = []
+        self._ts_total_catalog = 0
+        self._ts_last_result = None
+
+        def worker():
+            import builtins
+            from pipeline.thuocsi_researcher import run_thuocsi_batch_research
+
+            class TsStdoutCapture:
+                def __init__(self, orig, buf):
+                    self.orig = orig
+                    self.buf = buf
+                def write(self, s):
+                    if self.orig:
+                        try:
+                            self.orig.write(s)
+                        except Exception:
+                            pass
+                    s_clean = s.rstrip()
+                    if s_clean:
+                        self.buf.append(s_clean)
+                        if len(self.buf) > 120:
+                            del self.buf[:20]
+                def flush(self):
+                    pass
+
+            old_out = sys.stdout
+            sys.stdout = TsStdoutCapture(old_out, self._ts_logs)
+            try:
+                res = run_thuocsi_batch_research(
+                    category_url=str(category_url or "https://thuocsi.vn/products?tag=VDCL"),
+                    batch_size=int(batch_size or 20),
+                    use_serper=bool(use_serper),
+                )
+                self._ts_last_result = res
+                if res.get("total_catalog"):
+                    self._ts_total_catalog = int(res["total_catalog"])
+            except Exception as exc:
+                self._ts_logs.append(f"[!] LỖI QUÉT THUỐC SỈ: {exc}")
+                self._ts_last_result = {"success": False, "error": str(exc)}
+            finally:
+                sys.stdout = old_out
+                self._ts_running = False
+
+        threading.Thread(target=worker, daemon=True).start()
+        return {"success": True}
+
+    def get_thuocsi_run_status(self):
+        return {
+            "running": bool(getattr(self, "_ts_running", False)),
+            "logs": list(getattr(self, "_ts_logs", []))[-60:],
+            "total_catalog": int(getattr(self, "_ts_total_catalog", 0)),
+            "last_result": getattr(self, "_ts_last_result", None),
+        }
+
+    def get_thuocsi_dashboard(self, category_url="https://thuocsi.vn/products?tag=VDCL", verdict="all", search="", limit=150):
+        from scrapers.thuocsi_client import parse_thuocsi_category
+        from database import get_thuocsi_stats, get_thuocsi_products
+        cat_tag = parse_thuocsi_category(category_url).get("label", "VDCL")
+        return {
+            "category_tag": cat_tag,
+            "stats": get_thuocsi_stats(category_tag=cat_tag),
+            "items": get_thuocsi_products(category_tag=cat_tag, verdict=verdict, search=search, limit=int(limit or 150)),
+        }
+
+    def export_thuocsi_report(self, category_url="https://thuocsi.vn/products?tag=VDCL", verdict="all"):
+        from scrapers.thuocsi_client import parse_thuocsi_category
+        from database import export_thuocsi_csv
+        cat_tag = parse_thuocsi_category(category_url).get("label", "VDCL")
+        return export_thuocsi_csv(category_tag=cat_tag, verdict="" if verdict == "all" else verdict)
+
+    def reset_thuocsi_data(self, category_url="https://thuocsi.vn/products?tag=VDCL"):
+        from scrapers.thuocsi_client import parse_thuocsi_category
+        from database import reset_thuocsi_category
+        cat_tag = parse_thuocsi_category(category_url).get("label", "VDCL")
+        return {"deleted": reset_thuocsi_category(category_tag=cat_tag)}
 
     def start_deep_pipeline(self, seed_keyword, location="Vietnam", time_range="", target_count=100, ai_limit=25, traffic_priority="all"):
         session_id = datetime.datetime.now().strftime("deep_%Y%m%d_%H%M%S")

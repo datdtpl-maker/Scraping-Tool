@@ -589,6 +589,55 @@ def hunter_submit_review_strategy(
     return {"success": ok, "audit_id": int(audit_id), "strategy": strategy}
 
 
+@mcp_server.tool()
+def hunter_query_thuocsi_products(
+    category_tag: str = "VDCL",
+    verdict: str = "",
+    search: str = "",
+    limit: int = 30,
+    only_unreviewed: bool = False,
+) -> dict[str, Any]:
+    """Đọc danh sách sản phẩm Thuốc Sỉ (Thuocsi.vn) đã bốc kèm tên gốc, SKU, nhà cung cấp, từ khóa nghiên cứu và gợi ý Google để AI thẩm định sâu xem nên đăng bán sản phẩm nào."""
+    items = _retry_db_op(
+        database.get_thuocsi_products,
+        category_tag=category_tag,
+        verdict=verdict,
+        search=search,
+        limit=max(1, min(_parse_int(limit, 30), 100)),
+        only_unreviewed=bool(only_unreviewed),
+    )
+    stats = _retry_db_op(database.get_thuocsi_stats, category_tag=category_tag)
+    return {"success": True, "stats": stats, "count": len(items), "items": items}
+
+
+@mcp_server.tool()
+def hunter_submit_thuocsi_verdicts(items: list[dict[str, Any]]) -> dict[str, Any]:
+    """Lưu kết luận thẩm định AI cho danh sách sản phẩm Thuốc Sỉ về SQLite.
+    Mỗi phần tử cần có: sku (str), verdict ('NÊN BÁN' | 'CÂN NHẮC' | 'BỎ QUA'), demand_score (float 1-10), reason (str)."""
+    if not items or not isinstance(items, list):
+        return {"success": False, "error": "Danh sách items rỗng."}
+    updated = 0
+    for it in items:
+        if not isinstance(it, dict):
+            continue
+        sku = str(it.get("sku") or "").strip()
+        if not sku:
+            continue
+        v = str(it.get("verdict") or "CÂN NHẮC").strip().upper()
+        if "NÊN" in v:
+            v = "NÊN BÁN"
+        elif "BỎ" in v or "KHÔNG" in v:
+            v = "BỎ QUA"
+        else:
+            v = "CÂN NHẮC"
+        score = _parse_score(it.get("demand_score", 5.0))
+        reason = str(it.get("reason") or "").strip()
+        if _retry_db_op(database.update_thuocsi_ai_verdict, sku, v, score, reason):
+            updated += 1
+    _audit_logger.info("TOOL hunter_submit_thuocsi_verdicts | updated=%d", updated)
+    return {"success": True, "updated_count": updated}
+
+
 # ==============================================================================
 # MCP RESOURCES (DỮ LIỆU NGỮ CẢNH ĐỌC SÂU)
 # ==============================================================================
