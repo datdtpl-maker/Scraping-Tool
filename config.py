@@ -46,6 +46,22 @@ THUOCSI_USERNAME = appdata_settings.get("thuocsi_username") or os.getenv("THUOCS
 THUOCSI_PASSWORD = appdata_settings.get("thuocsi_password") or os.getenv("THUOCSI_PASSWORD", "")
 THUOCSI_TOKEN = appdata_settings.get("thuocsi_token") or os.getenv("THUOCSI_TOKEN", "")
 
+# External Agent Access Token (Cho phép Agent từ project khác trong mạng LAN gọi API đọc từ khóa & phân tích)
+AGENT_ACCESS_TOKEN = appdata_settings.get("agent_access_token") or os.getenv("AGENT_ACCESS_TOKEN", "")
+
+def save_agent_token(token: str):
+    """Lưu Agent Access Token cục bộ vào AppData settings.json (KHÔNG đẩy lên Git)."""
+    global AGENT_ACCESS_TOKEN, appdata_settings
+    AGENT_ACCESS_TOKEN = str(token or "").strip()
+    appdata_settings["agent_access_token"] = AGENT_ACCESS_TOKEN
+    os.environ["AGENT_ACCESS_TOKEN"] = AGENT_ACCESS_TOKEN
+    try:
+        with open(SETTINGS_JSON, "w", encoding="utf-8") as f:
+            json.dump(appdata_settings, f, ensure_ascii=False, indent=2)
+    except Exception as e:
+        print(f"[!] Lỗi ghi {SETTINGS_JSON}: {e}")
+    return True
+
 def save_thuocsi_config(username=None, password=None, token=None):
     """Lưu thông tin đăng nhập & token Thuocsi.vn cục bộ vào AppData settings.json và .env."""
     global THUOCSI_USERNAME, THUOCSI_PASSWORD, THUOCSI_TOKEN, appdata_settings

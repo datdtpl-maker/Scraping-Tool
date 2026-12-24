@@ -181,7 +181,147 @@ async def health_check():
         "pc_name": hostname,
         "lan_ip": lan_ip,
         "mcp_endpoint": f"http://{lan_ip}:8080/mcp",
+        "agent_api_base": f"http://{lan_ip}:8080/api/v1/agent",
         "database": getattr(config, "DATABASE_PATH", "product_opportunities.db")
+    }
+
+
+# ============================================================
+# EXTERNAL AGENT ACCESS API (/api/v1/agent/* — BẢO VỆ BẰNG BEARER TOKEN)
+# Cho phép Agent từ project khác chung mạng LAN lấy từ khóa, phân tích AI,
+# sản phẩm Thuốc Sỉ và chiến lược Soi Review một cách chuẩn xác.
+# ============================================================
+def _verify_agent_token(request: Request):
+    expected = (getattr(config, "AGENT_ACCESS_TOKEN", "") or os.getenv("AGENT_ACCESS_TOKEN", "")).strip()
+    if not expected:
+        raise HTTPException(status_code=503, detail="Agent Access Token chưa được cấu hình trên máy chủ.")
+    auth_header = (request.headers.get("authorization") or "").strip()
+    api_key_header = (request.headers.get("x-api-key") or "").strip()
+    query_token = (request.query_params.get("token") or "").strip()
+
+    provided = ""
+    if auth_header.lower().startswith("bearer "):
+        provided = auth_header[7:].strip()
+    elif api_key_header:
+        provided = api_key_header
+    elif query_token:
+        provided = query_token
+
+    import hmac
+    if not provided or not hmac.compare_digest(provided, expected):
+        raise HTTPException(status_code=401, detail="Unauthorized: Access Token không hợp lệ hoặc bị thiếu.")
+
+
+@app.get("/api/v1/agent/overview")
+async def agent_get_overview(request: Request):
+    _verify_agent_token(request)
+    import database
+    return {
+        "status": "ok",
+        "server": socket.gethostname(),
+        "lan_ip": get_lan_ip(),
+        "keyword_stats": database.get_stats(),
+        "thuocsi_stats": database.get_thuocsi_stats("VDCL"),
+        "research_topics": [
+            {"id": t.get("id"), "name": t.get("name"), "description": t.get("description", "")}
+            for t in database.get_research_topics()
+        ],
+        "recent_sessions": database.get_all_topics()[:15],
+    }
+
+
+@app.get("/api/v1/agent/topics")
+async def agent_get_topics(request: Request):
+    _verify_agent_token(request)
+    import database
+    return {
+        "status": "ok",
+        "research_topics": database.get_research_topics(),
+        "scan_sessions": database.get_all_topics(),
+    }
+
+
+@app.get("/api/v1/agent/keywords")
+async def agent_get_keywords(
+    request: Request,
+    min_score: float = 6.0,
+    limit: int = 50,
+    session_id: str = "",
+    search: str = "",
+    intent: str = "",
+):
+    _verify_agent_token(request)
+    import database
+    sid = session_id.strip() if session_id and session_id.strip() != "all" else None
+    rows = database.get_top_opportunities(
+        min_score=float(min_score),
+        limit=max(1, min(int(limit), 500)),
+        session_id=sid,
+        search_query=search.strip(),
+        search_intent=intent.strip().upper(),
+    )
+    return {
+        "status": "ok",
+        "count": len(rows),
+        "filters": {"min_score": min_score, "session_id": sid or "all", "search": search, "intent": intent},
+        "keywords": [
+            {
+                "keyword": r.get("keyword"),
+                "entity_name": r.get("entity_name"),
+                "opportunity_score": r.get("opportunity_score"),
+                "search_volume": r.get("search_volume"),
+                "search_intent": r.get("search_intent"),
+                "competition_level": r.get("competition_level"),
+                "category": r.get("category"),
+                "topic": r.get("topic"),
+                "session_id": r.get("session_id"),
+                "is_product_to_sell": bool(r.get("is_product_to_sell")),
+                "ai_summary": r.get("ai_summary"),
+                "created_at": r.get("created_at"),
+            }
+            for r in rows
+        ],
+    }
+
+
+@app.get("/api/v1/agent/thuocsi")
+async def agent_get_thuocsi(
+    request: Request,
+    verdict: str = "all",
+    search: str = "",
+    only_selected: bool = False,
+    sort_by: str = "score_desc",
+    limit: int = 100,
+    offset: int = 0,
+):
+    _verify_agent_token(request)
+    import database
+    items = database.get_thuocsi_products(
+        category_tag="VDCL",
+        verdict=verdict,
+        search=search,
+        limit=max(1, min(int(limit), 500)),
+        only_selected=bool(only_selected),
+        sort_by=sort_by,
+        offset=max(0, int(offset)),
+    )
+    return {
+        "status": "ok",
+        "stats": database.get_thuocsi_stats("VDCL"),
+        "count": len(items),
+        "products": items,
+    }
+
+
+@app.get("/api/v1/agent/reviews")
+async def agent_get_reviews(request: Request, limit: int = 20, search: str = ""):
+    _verify_agent_token(request)
+    import database
+    audits = database.get_review_audits(limit=max(1, min(int(limit), 100)), search=search.strip())
+    return {
+        "status": "ok",
+        "count": len(audits),
+        "audits": audits,
     }
 
 @app.get("/api/mcp-info")
